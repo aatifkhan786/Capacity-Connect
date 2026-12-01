@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Certificate {{ cert.code }}{% endblock %}
+{% block body %}
+<div class="content">
+  <div class="flex between flex-wrap mb-2 no-print" style="max-width:980px;margin-left:auto;margin-right:auto">
+    <a href="{% if user.is_authenticated %}{% url 'courses:certificates' %}{% else %}{% url 'core:home' %}{% endif %}" class="btn btn-ghost"><i data-lucide="arrow-left"></i>Back</a>
+    <div class="flex">
+      <span class="badge badge-success"><i data-lucide="shield-check"></i>Verified certificate</span>
+      <button onclick="window.print()" class="btn btn-primary"><i data-lucide="printer"></i>Print / Save as PDF</button>
+    </div>
+  </div>
+  <div class="certificate">
+    <div class="inner">
+      <div class="seal"><i data-lucide="award"></i></div>
+      <div class="kicker">Capacity Connect · Learning Portal</div>
+      <h1>Certificate of Completion</h1>
+      <div style="color:#475569">This is to certify that</div>
+      <div class="recipient">{{ cert.user.display_name }}</div>
+      <div style="color:#475569">{% if cert.user.designation %}{{ cert.user.designation }}{% if cert.user.department %}, {{ cert.user.department }}{% endif %} · {% endif %}has successfully completed the course</div>
+      <div class="course-name">{{ cert.course.title }}</div>
+      <div style="color:#475569;font-size:.92rem">comprising {{ cert.course.duration_hours }} hours of learning and a passed assessment, completed on <b>{{ cert.issued_at|date:"F j, Y" }}</b>.</div>
+      <div class="sig-row">
+        <div class="sig"><div class="script">{{ cert.course.instructor.display_name|default:"Training Team" }}</div><div class="line">{{ cert.course.instructor.display_name|default:"Training Team" }}</div><div class="sub">Course Instructor</div></div>
+        <div class="sig"><div class="script" style="font-family:monospace;font-size:1.1rem;padding:.55rem 0">{{ cert.code }}</div><div class="line">Certificate ID</div><div class="sub">Verify at {{ request.get_host }}{% url 'courses:verify' %}</div></div>
+        <div class="sig"><div class="script">L&amp;D Head</div><div class="line">Learning &amp; Development</div><div class="sub">Capacity Connect</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

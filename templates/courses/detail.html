@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}{{ course.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'courses:catalog' %}">Catalog</a><i data-lucide="chevron-right" style="width:14px"></i>{{ course.category.name|default:"General" }}</div>
+<div class="course-hero" style="--c:{{ course.color }}">
+  <div class="course-hero-main">
+    <div class="flex flex-wrap mb-1">
+      <span class="badge">{{ course.category.name|default:"General" }}</span>
+      <span class="badge">{{ course.get_level_display }}</span>
+      {% if course.is_mandatory %}<span class="badge"><i data-lucide="shield-check"></i>Mandatory</span>{% endif %}
+      {% if not course.is_published %}<span class="badge">Draft — only visible to trainers</span>{% endif %}
+    </div>
+    <h1>{{ course.title }}</h1>
+    <p>{{ course.summary }}</p>
+    <div class="hero-meta">
+      <span><i data-lucide="user"></i>{{ course.instructor.display_name|default:"Training Team" }}</span>
+      <span><i data-lucide="clock"></i>{{ course.duration_hours }} hours</span>
+      <span><i data-lucide="play-circle"></i>{{ course.num_lessons }} video lessons</span>
+      <span><i data-lucide="users"></i>{{ course.num_enrolled }} enrolled</span>
+      {% if course.rating %}<span>★ {{ course.rating }} ({{ course.num_reviews }} review{{ course.num_reviews|pluralize }})</span>{% endif %}
+    </div>
+  </div>
+  <div class="course-hero-media">
+    <img src="{{ course|cover_url }}" alt="{{ course.title }}">
+  </div>
+</div>
+
+<div class="layout-main">
+  <div class="stack">
+    {% if course.outcome_list %}
+    <div class="card">
+      <h2>What you'll learn</h2>
+      <ul class="outcomes mt-2">{% for o in course.outcome_list %}<li><i data-lucide="check-circle-2"></i>{{ o }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>About this course</h2>
+      <div class="prose">{{ course.description|markdown }}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2><i data-lucide="list-tree"></i>Course content</h2><span class="muted small">{{ modules|length }} modules · {{ course.num_lessons }} lessons · {{ total_minutes }} min</span></div>
+      {% for m in modules %}
+        <details class="syllabus-module" {% if forloop.first %}open{% endif %}>
+          <summary><span class="num">{{ forloop.counter }}</span>{{ m.title }}<span class="muted small" style="font-weight:500">{{ m.lesson_list|length }} lessons</span><i data-lucide="chevron-down" class="chev"></i></summary>
+          {% for lesson in m.lesson_list %}
+            {% if course.my_enrollment or is_manager %}
+              <a href="{% url 'courses:learn_lesson' course.slug lesson.pk %}" class="lesson-line {% if lesson.done %}done{% endif %}">
+            {% else %}<div class="lesson-line">{% endif %}
+              <i data-lucide="{% if lesson.done %}check-circle-2{% elif lesson.video_url %}play-circle{% else %}file-text{% endif %}" class="state"></i>
+              {{ lesson.title }}<span class="dur">{{ lesson.duration_minutes }} min</span>
+            {% if course.my_enrollment or is_manager %}</a>{% else %}</div>{% endif %}
+          {% endfor %}
+        </details>
+      {% empty %}<p class="muted">Content is being prepared.</p>{% endfor %}
+      {% for quiz in quizzes %}
+        <a href="{{ quiz.get_absolute_url }}" class="lesson-line" style="border:1px solid var(--border);border-radius:12px">
+          <i data-lucide="{% if quiz.passed %}check-circle-2{% else %}clipboard-check{% endif %}" class="state" style="{% if quiz.passed %}color:var(--success){% endif %}"></i>
+          <b>Assessment:</b> {{ quiz.title }}<span class="dur">{{ quiz.num_questions }} questions · pass {{ quiz.pass_mark }}%</span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="card" id="reviews">
+      <div class="card-head"><h2><i data-lucide="message-square-quote"></i>Learner reviews</h2>{% if course.rating %}<span class="rating" style="font-size:1.1rem">{{ course.rating|stars }} <b style="color:var(--text)">{{ course.rating }}</b></span>{% endif %}</div>
+      {% if course.my_enrollment %}
+        <form method="post" action="{% url 'courses:review' course.slug %}" class="mb-2" style="padding:1rem;border-radius:12px;background:var(--surface-2)">
+          {% csrf_token %}
+          <div class="label mb-1">{% if my_review %}Update your review{% else %}Rate this course{% endif %}</div>
+          <div class="flex flex-wrap" style="align-items:flex-start">
+            <div style="width:150px">{{ review_form.rating }}</div>
+            <div class="grow" style="min-width:200px">{{ review_form.comment }}</div>
+          </div>
+          <div class="form-actions" style="margin-top:.6rem"><button class="btn btn-primary btn-sm">Submit review</button></div>
+        </form>
+      {% endif %}
+      {% for r in reviews %}
+        <div class="comment">
+          <span class="avatar sm" style="background:{{ r.user.avatar_color }}">{{ r.user.initials }}</span>
+          <div class="grow"><div class="flex between"><b>{{ r.user.display_name }}</b><span class="rating">{{ r.rating|stars }}</span></div>
+            {% if r.comment %}<p class="mb-0 mt-1" style="color:var(--text-2)">{{ r.comment }}</p>{% endif %}
+            <div class="muted tiny mt-1">{{ r.created_at|timesince }} ago</div></div>
+        </div>
+      {% empty %}<p class="muted">No reviews yet.</p>{% endfor %}
+    </div>
+  </div>
+
+  <div class="stack sticky-card">
+    <div class="card">
+      {% if certificate %}
+        <div class="callout success mb-2"><i data-lucide="award"></i><div><b>Completed!</b> You've earned your certificate.</div></div>
+        <a href="{{ certificate.get_absolute_url }}" class="btn btn-success btn-block btn-lg"><i data-lucide="award"></i>View certificate</a>
+        <a href="{% url 'courses:learn' course.slug %}" class="btn btn-outline btn-block mt-1">Review content</a>
+      {% elif course.my_enrollment %}
+        <div class="center mb-2">
+          <div class="ring" style="--p:{{ course.my_progress }};margin:0 auto"><div><div class="stat-value">{{ course.my_progress }}%</div><div class="muted tiny">complete</div></div></div>
+        </div>
+        <a href="{% url 'courses:learn' course.slug %}" class="btn btn-primary btn-block btn-lg"><i data-lucide="play"></i>{% if course.my_progress %}Continue learning{% else %}Start course{% endif %}</a>
+      {% elif course.is_published %}
+        <h3>Ready to start?</h3>
+        <p class="muted small">Enroll to unlock all lessons, assessments and a certificate on completion.</p>
+        <form method="post" action="{% url 'courses:enroll' course.slug %}">{% csrf_token %}
+          <button class="btn btn-primary btn-block btn-lg"><i data-lucide="plus-circle"></i>Enroll now — it's free</button>
+        </form>
+      {% endif %}
+      {% if is_manager %}
+        <hr>
+        <div class="label mb-1">Trainer tools</div>
+        <div class="flex flex-wrap">
+          <a href="{% url 'courses:manage' course.slug %}" class="btn btn-soft btn-sm"><i data-lucide="layout-list"></i>Manage</a>
+          <a href="{% url 'courses:edit' course.slug %}" class="btn btn-outline btn-sm"><i data-lucide="pencil"></i>Edit</a>
+          <a href="{% url 'courses:learners' course.slug %}" class="btn btn-outline btn-sm"><i data-lucide="users"></i>Learners</a>
+        </div>
+      {% endif %}
+      <hr>
+      <div class="stack small">
+        <div class="flex between"><span class="muted flex"><i data-lucide="signal"></i>Level</span><b>{{ course.get_level_display }}</b></div>
+        <div class="flex between"><span class="muted flex"><i data-lucide="clock"></i>Duration</span><b>{{ course.duration_hours }} hours</b></div>
+        <div class="flex between"><span class="muted flex"><i data-lucide="clipboard-check"></i>Assessments</span><b>{{ quizzes|length }}</b></div>
+        <div class="flex between"><span class="muted flex"><i data-lucide="award"></i>Certificate</span><b>Yes</b></div>
+      </div>
+    </div>
+
+    {% if competencies %}
+    <div class="card">
+      <h3 class="flex"><i data-lucide="radar" style="color:var(--primary-text)"></i>Competencies developed</h3>
+      <div class="chips mt-1">{% for c in competencies %}<span class="chip" title="{{ c.description }}">{{ c.name }}</span>{% endfor %}</div>
+    </div>
+    {% endif %}
+
+    {% if course.instructor %}
+    <div class="card">
+      <div class="label mb-1">Your instructor</div>
+      <a href="{% url 'accounts:person' course.instructor.username %}" class="person" style="color:inherit">
+        <span class="avatar" style="background:{{ course.instructor.avatar_color }}">{{ course.instructor.initials }}</span>
+        <div><div class="name">{{ course.instructor.display_name }}</div><div class="muted tiny">{{ course.instructor.designation|default:"Trainer" }}</div></div>
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

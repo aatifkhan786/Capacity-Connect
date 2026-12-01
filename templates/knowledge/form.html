@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if post %}Edit post{% else %}New post{% endif %}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'knowledge:list' %}">Knowledge Hub</a><i data-lucide="chevron-right" style="width:14px"></i>{% if post %}Edit{% else %}New post{% endif %}</div>
+<div class="page-head">
+  <div>
+    <h1>{% if post %}Edit post{% else %}Create a post{% endif %}</h1>
+    <p>Post text on its own or optionally click <b>Add image</b> to attach a picture or screenshot.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card" novalidate data-post-editor>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="callout danger mb-2">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="kh-comp-grid">
+    <div class="field">
+      <label class="label" for="{{ form.title.id_for_label }}">Title<span class="req">*</span></label>
+      {{ form.title }}
+      {% for e in form.title.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label class="label" for="{{ form.kind.id_for_label }}">Post Type</label>
+      {{ form.kind }}
+      {% for e in form.kind.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+  </div>
+
+  <div class="field mt-1">
+    <label class="label" for="{{ form.body.id_for_label }}">Post Content<span class="req">*</span></label>
+    {{ form.body }}
+    {% for e in form.body.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+  </div>
+
+  <div class="kh-comp-grid mt-1">
+    <div class="field">
+      <label class="label" for="{{ form.tags.id_for_label }}">Tags (optional)</label>
+      {{ form.tags }}
+      {% for e in form.tags.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label class="label" for="{{ form.link.id_for_label }}">External Link (optional)</label>
+      {{ form.link }}
+      {% for e in form.link.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+  </div>
+
+  <div class="kh-upload-row mt-2">
+    <label class="kh-upload-btn" for="{{ form.image.id_for_label }}">
+      <i data-lucide="image-plus"></i><span>Add image (optional · PNG, JPG, WebP)</span>
+    </label>
+    <div style="display:none">{{ form.image }}</div>
+    {% for e in form.image.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+    {% if post and post.image %}
+      <div class="kh-existing-img mt-1">
+        <img src="{{ post.image.url }}" alt="Current post image">
+        {% if form.remove_image %}
+          <label class="chip" style="cursor:pointer">{{ form.remove_image }} Remove current image</label>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="kh-upload-preview mt-1" data-image-preview hidden>
+      <img src="" alt="Selected image preview">
+      <button type="button" class="btn btn-ghost btn-sm" data-image-clear><i data-lucide="x"></i>Remove</button>
+    </div>
+  </div>
+
+  <div class="form-actions mt-2">
+    <a href="{% if post %}{{ post.get_absolute_url }}{% else %}{% url 'knowledge:list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
+    <button class="btn btn-primary"><i data-lucide="send"></i>{% if post %}Save changes{% else %}Publish Post{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

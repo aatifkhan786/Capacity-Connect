@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Edit profile{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'core:dashboard' %}">Dashboard</a><i data-lucide="chevron-right" style="width:14px"></i>Edit</div>
+<div class="page-head"><div><h1>Edit profile</h1><p>Keep your details up to date so trainers and colleagues can find you.</p></div></div>
+<form method="post" class="card" novalidate style="max-width:860px">
+  {% csrf_token %}
+  {% include "partials/form_fields.html" %}
+  <div class="form-actions"><a href="{% url 'core:dashboard' %}" class="btn btn-ghost">Cancel</a><button class="btn btn-primary"><i data-lucide="save"></i>Save profile</button></div>
+</form>
+{% endblock %}

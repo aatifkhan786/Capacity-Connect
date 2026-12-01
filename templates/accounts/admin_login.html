@@ -1,0 +1,46 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Administrator Sign in{% endblock %}
+{% block auth %}
+<div class="floo-head-row floo-rise">
+  <div class="floo-mark"><i data-lucide="shield-check"></i></div>
+  <span class="floo-portal-tag">Administrator Portal</span>
+</div>
+<h1 class="floo-rise" style="--d:50ms">Administrator Sign in.</h1>
+<p class="floo-sub floo-rise" style="--d:80ms">Enter your registered company administrator email (or username) and password.</p>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="errornote floo-rise">{% for e in form.non_field_errors %}{{ e }}<br>{% endfor %}</div>
+  {% endif %}
+  <div class="stack">
+    <div class="field floo-rise" style="--d:120ms">
+      <label for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }}</label>
+      <div class="floo-input-wrap">
+        <i data-lucide="mail" class="ic"></i>
+        {{ form.identifier }}
+      </div>
+      {{ form.identifier.errors }}
+    </div>
+    <div class="field floo-rise" style="--d:160ms">
+      <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+      <div class="floo-input-wrap">
+        <i data-lucide="lock" class="ic"></i>
+        {{ form.password }}
+        <button type="button" class="floo-pw-toggle" data-pw-toggle aria-label="Toggle password visibility">
+          <i data-lucide="eye"></i>
+        </button>
+      </div>
+      {{ form.password.errors }}
+    </div>
+  </div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="floo-primary floo-rise mt-3" style="--d:200ms">
+    Sign in as Administrator <i data-lucide="arrow-right"></i>
+  </button>
+</form>
+
+<p class="center muted small mt-3 floo-rise" style="--d:240ms">
+  Authorized administrators only. <a href="{% url 'accounts:login' %}">Switch portal</a>
+</p>
+{% endblock %}

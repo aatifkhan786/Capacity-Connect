@@ -1,0 +1,153 @@
+{% load static portal %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Home{% endblock %} · Capacity Connect</title>
+  <meta name="description" content="Capacity Connect — digital capacity building and learning management portal.">
+  <script>try{localStorage.removeItem("cc-theme");document.documentElement.dataset.theme="light";}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261226">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 21l7-11 7 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if messages %}
+  <div class="toasts">
+    {% for message in messages %}
+      <div class="toast {{ message.tags }}">
+        <i data-lucide="{% if message.tags == 'success' %}check-circle-2{% elif message.tags == 'error' %}x-circle{% elif message.tags == 'warning' %}alert-triangle{% else %}info{% endif %}"></i>
+        <div>{{ message }}</div>
+        <button class="close" aria-label="Dismiss"><i data-lucide="x"></i></button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% block body %}
+<div class="{% if user.is_authenticated and not user.is_trainer %}learner-shell{% else %}app{% endif %}">
+  {% if user.is_authenticated and not user.is_trainer %}
+    <header class="lnav-wrap">
+      <div class="lnav">
+        <a href="{% url 'core:home' %}" class="brand">
+          <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+          <span class="brand-name">Capacity Connect</span>
+        </a>
+
+        <nav class="lnav-links" id="learner-nav" aria-label="Learner navigation">
+          <a href="{% url 'courses:catalog' %}" class="{% nav_active 'courses:catalog' 'courses:detail' %}"><i data-lucide="library"></i>Courses</a>
+          <a href="{% url 'courses:my_learning' %}" class="{% nav_active 'courses:my_learning' 'courses:learn' 'courses:learn_lesson' %}"><i data-lucide="book-open-check"></i>My Learning</a>
+          <a href="{% url 'assessments:mine' %}" class="{% nav_active 'assessments:mine' 'assessments:quiz' 'assessments:take' 'assessments:result' %}"><i data-lucide="clipboard-check"></i>Assessments</a>
+          <a href="{% url 'courses:competencies' %}" class="{% nav_active 'courses:competencies' %}"><i data-lucide="bot"></i>AI</a>
+          <a href="{% url 'knowledge:list' %}" class="{% nav_active 'knowledge:*' %}"><i data-lucide="lightbulb"></i>Knowledge Hub</a>
+        </nav>
+
+        <div class="lnav-right">
+          <button type="button" class="icon-btn notif-bell" data-notif-trigger aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
+            <i data-lucide="bell"></i>{% if latest_announcement %}<span class="dot" data-notif-dot></span>{% endif %}
+          </button>
+
+          <div class="profile-menu" data-profile-menu>
+            <button type="button" class="profile-trigger" data-profile-trigger aria-expanded="false" aria-haspopup="menu" aria-label="Account menu">
+              <span class="avatar sm" style="background:{{ user.avatar_color }}">{{ user.initials }}</span>
+              <i data-lucide="chevron-down" class="chev"></i>
+            </button>
+            <div class="profile-dropdown" role="menu">
+              <div class="profile-dd-head">
+                <span class="avatar sm" style="background:{{ user.avatar_color }}">{{ user.initials }}</span>
+                <div class="meta">
+                  <div class="name">{{ user.display_name }}</div>
+                  <div class="sub">{{ user.department|default:user.get_role_display }}</div>
+                </div>
+              </div>
+              <a href="{% url 'core:dashboard' %}" class="profile-dd-item" role="menuitem"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+              <a href="{% url 'courses:certificates' %}" class="profile-dd-item" role="menuitem"><i data-lucide="award"></i>Certificates</a>
+              <a href="{% url 'accounts:profile_edit' %}" class="profile-dd-item" role="menuitem"><i data-lucide="settings"></i>Edit Profile &amp; Settings</a>
+              <a href="{% url 'accounts:password_change' %}" class="profile-dd-item" role="menuitem"><i data-lucide="key-round"></i>Change Password</a>
+              <a href="{% url 'core:leaderboard' %}" class="profile-dd-item" role="menuitem"><i data-lucide="trophy"></i>Leaderboard</a>
+              <div class="profile-dd-sep"></div>
+              <form method="post" action="{% url 'accounts:logout' %}" style="margin:0">
+                {% csrf_token %}
+                <button type="submit" class="profile-dd-item danger" role="menuitem"><i data-lucide="log-out"></i>Logout</button>
+              </form>
+            </div>
+          </div>
+
+          <button type="button" class="icon-btn lnav-menu-btn" data-learner-menu aria-label="Toggle navigation"><i data-lucide="menu"></i></button>
+        </div>
+      </div>
+    </header>
+  {% else %}
+    <aside class="sidebar" id="sidebar">
+      <a href="{% url 'core:dashboard' %}" class="brand">
+        <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+        <span><span class="brand-name">Capacity Connect</span><br><span class="brand-sub">{% if user.is_portal_admin %}Admin Portal{% else %}Trainer Portal{% endif %}</span></span>
+      </a>
+      <nav class="nav">
+        <a href="{% url 'core:dashboard' %}" class="{% nav_active 'core:dashboard' %}"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+
+        <div class="nav-label">Training Studio</div>
+        <a href="{% url 'courses:studio' %}" class="{% nav_active 'courses:studio' 'courses:manage' 'courses:edit' 'courses:learners' 'courses:lesson_add' 'courses:lesson_edit' 'courses:module_edit' 'assessments:builder' 'assessments:create' %}"><i data-lucide="pen-tool"></i>Course Studio</a>
+        <a href="{% url 'courses:create' %}" class="{% nav_active 'courses:create' %}"><i data-lucide="plus-circle"></i>Create Course</a>
+        <a href="{% url 'core:analytics' %}" class="{% nav_active 'core:analytics' %}"><i data-lucide="bar-chart-3"></i>Analytics &amp; CSV</a>
+
+        <div class="nav-label">Updates</div>
+        <a href="{% url 'core:announcements' %}" data-notif-trigger class="{% nav_active 'core:announcements' %}"><i data-lucide="bell"></i>Notifications</a>
+
+        {% if user.is_portal_admin %}
+          <div class="nav-label">Administration</div>
+          <a href="{% url 'knowledge:list' %}" class="{% nav_active 'knowledge:*' %}"><i data-lucide="lightbulb"></i>Knowledge Hub</a>
+          <a href="{% url 'accounts:users' %}" class="{% nav_active 'accounts:users' %}"><i data-lucide="users"></i>User Management</a>
+          <a href="{% url 'admin:index' %}"><i data-lucide="settings"></i>Admin Console</a>
+        {% endif %}
+
+        <div class="nav-label">Account</div>
+        <a href="{% url 'accounts:profile_edit' %}" class="{% nav_active 'accounts:profile_edit' %}"><i data-lucide="user-cog"></i>Edit Profile</a>
+        <a href="{% url 'accounts:password_change' %}" class="{% nav_active 'accounts:password_change' %}"><i data-lucide="key-round"></i>Change Password</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="flex">
+          <a href="{% url 'accounts:profile_edit' %}" class="user-chip grow">
+            <span class="avatar sm" style="background:{{ user.avatar_color }}">{{ user.initials }}</span>
+            <span class="meta"><div class="name">{{ user.display_name }}</div><div class="role">{{ user.get_role_display }}</div></span>
+          </a>
+          <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}
+            <button class="icon-btn-dark" title="Sign out" aria-label="Sign out"><i data-lucide="log-out"></i></button>
+          </form>
+        </div>
+      </div>
+    </aside>
+    <div class="backdrop" id="backdrop"></div>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" data-menu aria-label="Open menu"><i data-lucide="menu"></i></button>
+        <div class="flex" style="gap:.5rem">
+          <span class="badge badge-primary"><i data-lucide="pen-tool" style="width:13px;height:13px"></i> {% if user.is_portal_admin %}Administrator Workspace{% else %}Trainer Workspace{% endif %}</span>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="icon-btn notif-bell" data-notif-trigger aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
+            <i data-lucide="bell"></i>{% if latest_announcement %}<span class="dot" data-notif-dot></span>{% endif %}
+          </button>
+          <a href="{% url 'accounts:profile_edit' %}" class="avatar" style="background:{{ user.avatar_color }}" data-tip="Profile settings">{{ user.initials }}</a>
+        </div>
+      </header>
+  {% endif %}
+      <main class="content {% if user.is_authenticated and not user.is_trainer %}learner-content{% endif %}">
+        {% block content %}{% endblock %}
+      </main>
+  {% if not user.is_authenticated or user.is_trainer %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% if user.is_authenticated %}{% include "partials/notif_drawer.html" %}{% endif %}
+
+<script src="{% static 'vendor/lucide.min.js' %}"></script>
+{% block chart_lib %}{% endblock %}
+<script src="{% static 'js/app.js' %}?v=20261226"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,41 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Trainer Sign in{% endblock %}
+{% block auth_class %}trainer-wide{% endblock %}
+{% block auth %}
+<div class="trainer-header floo-rise">
+  <span class="trainer-live-pill"><span class="pulse-dot"></span>Verified Faculty · {{ verified_trainers|length }} Active</span>
+  <h1>Verified Trainer Sign in</h1>
+  <p class="floo-sub">Click any Administrator-confirmed <code>@capacityconnect.in</code> profile to launch your Trainer dashboard.</p>
+</div>
+
+{% if verified_trainers %}
+  <div class="trainer-list">
+    {% for trainer in verified_trainers %}
+      <form method="post" action="{% url 'accounts:trainer_login' %}" class="trainer-item" style="--i:{{ forloop.counter0 }}">
+        {% csrf_token %}
+        <input type="hidden" name="trainer_id" value="{{ trainer.pk }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="trainer-card">
+          <span class="avatar trainer-avatar" style="background:{{ trainer.avatar_color }}">{{ trainer.initials }}</span>
+          <span class="trainer-meta">
+            <span class="trainer-top">
+              <span class="trainer-name">{{ trainer.display_name }}</span>
+              <span class="badge badge-success"><i data-lucide="badge-check"></i>Verified</span>
+            </span>
+            <span class="trainer-role">{{ trainer.designation|default:"Corporate Trainer" }}{% if trainer.department %} · {{ trainer.department }}{% endif %}</span>
+            <span class="trainer-email">{{ trainer.email }}</span>
+          </span>
+          <span class="trainer-action">
+            <span>Sign in</span>
+            <i data-lucide="arrow-right"></i>
+          </span>
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="errornote">No verified <code>@capacityconnect.in</code> trainer accounts were found in the database.</div>
+{% endif %}
+
+<p class="center muted small mt-3 floo-rise" style="--d:300ms">Trainer access is managed exclusively by your company Administrator.</p>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}Assessments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Assessments</h1>
+    <p>Launch trainer-published tests, check your scores, and track your overall progress on your dashboard.</p>
+  </div>
+</div>
+
+<div class="grid grid-4 dash-section dash-stats">
+  <div class="card stat"><span class="stat-icon amber"><i data-lucide="hourglass"></i></span><div><div class="stat-value">{{ pending_count }}</div><div class="stat-label">Pending tests</div></div></div>
+  <div class="card stat"><span class="stat-icon green"><i data-lucide="check-circle-2"></i></span><div><div class="stat-value">{{ passed_count }}</div><div class="stat-label">Passed</div></div></div>
+  <div class="card stat"><span class="stat-icon"><i data-lucide="target"></i></span><div><div class="stat-value">{% if avg_score is not None %}{{ avg_score }}%{% else %}—{% endif %}</div><div class="stat-label">Average score</div></div></div>
+  <div class="card stat"><span class="stat-icon cyan"><i data-lucide="percent"></i></span><div><div class="stat-value">{% if pass_rate is not None %}{{ pass_rate }}%{% else %}—{% endif %}</div><div class="stat-label">Attempt pass rate</div></div></div>
+</div>
+
+<div class="card dash-card assess-portal">
+  <div class="assess-tabs" role="tablist">
+    <a href="?tab=today{% if q %}&q={{ q|urlencode }}{% endif %}{% if date %}&date={{ date }}{% endif %}&sort={{ sort }}"
+       class="assess-tab {% if tab == 'today' %}active{% endif %}">
+      Today's Tests <span class="count">{{ today_count }}</span>
+    </a>
+    <a href="?tab=all{% if q %}&q={{ q|urlencode }}{% endif %}{% if date %}&date={{ date }}{% endif %}&sort={{ sort }}"
+       class="assess-tab {% if tab == 'all' %}active{% endif %}">
+      All Tests <span class="count">{{ all_count }}</span>
+    </a>
+  </div>
+
+  <form method="get" class="assess-filters">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <div class="field assess-filter-search">
+      <label for="id_exam_search">Search by Exam Name</label>
+      <input id="id_exam_search" type="search" name="q" value="{{ q }}" class="input" placeholder="Enter exam or course name…">
+    </div>
+    <div class="field assess-filter-date">
+      <label for="id_exam_date">Filter by Date</label>
+      <input id="id_exam_date" type="date" name="date" value="{{ date }}" class="input" data-autosubmit>
+    </div>
+    <div class="field assess-filter-sort">
+      <label for="id_exam_sort">Sort by Date</label>
+      <select id="id_exam_sort" name="sort" class="input select" data-autosubmit>
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest to Oldest</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest to Newest</option>
+      </select>
+    </div>
+    <div class="assess-filter-actions">
+      <button type="submit" class="btn btn-primary"><i data-lucide="search"></i>Search</button>
+      {% if q or date or tab == 'today' or sort != 'newest' %}
+        <a href="{% url 'assessments:mine' %}" class="btn btn-outline">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <div class="table-wrap assess-table-wrap">
+    <table class="table assess-table">
+      <thead>
+        <tr>
+          <th>Test Name</th>
+          <th>Details</th>
+          <th>Score &amp; Progress</th>
+          <th class="text-right">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for quiz in tests %}
+          <tr>
+            <td>
+              <div class="assess-title-row">
+                <span class="thumb sm" style="--c:{{ quiz.course.color }}"><i data-lucide="clipboard-list"></i></span>
+                <div>
+                  <a href="{{ quiz.get_absolute_url }}" class="assess-name">{{ quiz.title }}</a>
+                  <div class="muted tiny">{{ quiz.course.title }}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="assess-detail-date">
+                <i data-lucide="calendar"></i>
+                <span>{{ quiz.created_at|date:"d M Y, h:i A" }}</span>
+                {% if quiz.is_today %}<span class="badge badge-info">Today</span>{% endif %}
+              </div>
+              <div class="muted tiny mt-1">
+                {{ quiz.num_questions }} question{{ quiz.num_questions|pluralize }} ·
+                {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} min{% else %}Untimed{% endif %} ·
+                Pass {{ quiz.pass_mark }}% ·
+                Attempts: {{ quiz.num_attempts }}/{% if quiz.max_attempts %}{{ quiz.max_attempts }}{% else %}&infin;{% endif %}
+              </div>
+            </td>
+            <td>
+              {% if quiz.passed %}
+                <span class="badge badge-success"><i data-lucide="check-circle-2"></i>Passed · Best {{ quiz.best|floatformat:0 }}%</span>
+              {% elif quiz.num_attempts %}
+                <span class="badge badge-warning"><i data-lucide="rotate-cw"></i>Best {{ quiz.best|floatformat:0 }}% · Not passed</span>
+              {% else %}
+                <span class="badge">Not attempted</span>
+              {% endif %}
+            </td>
+            <td class="text-right nowrap">
+              {% if not quiz.num_questions %}
+                <span class="btn btn-outline btn-sm" style="opacity:.6;cursor:default">Available Soon</span>
+              {% elif quiz.remaining is None or quiz.remaining > 0 %}
+                <a href="{{ quiz.get_absolute_url }}" class="btn btn-primary btn-sm">
+                  {% if quiz.passed %}Retake / Details{% elif quiz.num_attempts %}Retry Test{% else %}Start Test{% endif %}
+                </a>
+                {% if quiz.latest_attempt %}
+                  <a href="{% url 'assessments:result' quiz.latest_attempt.pk %}" class="btn btn-ghost btn-sm">Review</a>
+                {% endif %}
+              {% else %}
+                {% if quiz.latest_attempt %}
+                  <a href="{% url 'assessments:result' quiz.latest_attempt.pk %}" class="btn btn-outline btn-sm">View Score</a>
+                {% else %}
+                  <span class="badge badge-danger">Attempts used</span>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="center muted" style="padding:2.2rem 1rem">
+              No assessments match your current search or date filter.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

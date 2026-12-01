@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if course %}Edit course{% else %}New course{% endif %}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i>{% if course %}{{ course.title }}{% else %}New course{% endif %}</div>
+<div class="page-head"><div><h1>{% if course %}Edit course details{% else %}Create a new course{% endif %}</h1><p>Set up the course overview. You'll add modules, lessons and assessments next.</p></div></div>
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  {% include "partials/form_fields.html" %}
+  <div class="form-actions">
+    {% if course %}<a href="{% url 'courses:manage' course.slug %}" class="btn btn-ghost">Cancel</a>{% else %}<a href="{% url 'courses:studio' %}" class="btn btn-ghost">Cancel</a>{% endif %}
+    <button class="btn btn-primary"><i data-lucide="save"></i>{% if course %}Save changes{% else %}Create course{% endif %}</button>
+  </div>
+</form>
+{% if course %}
+<form method="post" action="{% url 'courses:delete' course.slug %}" class="card mt-2" data-confirm="Delete this course and all its content, enrollments and certificates? This cannot be undone.">
+  {% csrf_token %}
+  <div class="flex between flex-wrap"><div><b>Delete this course</b><div class="muted small">Removes all modules, lessons, assessments and learner records.</div></div>
+  <button class="btn btn-danger"><i data-lucide="trash-2"></i>Delete course</button></div>
+</form>
+{% endif %}
+{% endblock %}

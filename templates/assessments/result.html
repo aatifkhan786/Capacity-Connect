@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Result · {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ quiz.course.get_absolute_url }}">{{ quiz.course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Result</div>
+<div style="max-width:860px;margin:0 auto">
+  <div class="card mb-2">
+    <div class="flex flex-wrap" style="gap:2rem">
+      <div class="ring {% if attempt.passed %}success{% else %}danger{% endif %}" style="--p:{{ attempt.score|floatformat:0 }}">
+        <div><div class="stat-value">{{ attempt.score|floatformat:0 }}%</div><div class="muted tiny">score</div></div>
+      </div>
+      <div class="grow">
+        {% if attempt.passed %}<span class="badge badge-success mb-1"><i data-lucide="check"></i>Passed</span><h1>Great work{% if attempt.user == user %}, {{ user.first_name|default:user.username }}{% endif %}! 🎉</h1>
+        {% else %}<span class="badge badge-danger mb-1"><i data-lucide="x"></i>Not passed</span><h1>Almost there — keep going!</h1>{% endif %}
+        <p class="muted">{% if attempt.user != user %}{{ attempt.user.display_name }} · {% endif %}{{ attempt.correct_count }} of {{ attempt.total_questions }} correct · pass mark {{ quiz.pass_mark }}% · time taken {{ attempt.duration_display }}</p>
+        <div class="flex flex-wrap">
+          <a href="{{ quiz.get_absolute_url }}" class="btn btn-outline"><i data-lucide="rotate-ccw"></i>Back to assessment</a>
+          <a href="{{ quiz.course.get_absolute_url }}" class="btn btn-primary"><i data-lucide="book-open"></i>Back to course</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Answer review</h2>
+  {% for item in review %}
+    <div class="card question">
+      <div class="flex between">
+        <div class="q-num">Question {{ forloop.counter }}</div>
+        {% if item.correct %}<span class="badge badge-success">Correct</span>{% elif item.skipped %}<span class="badge badge-warning">Skipped</span>{% else %}<span class="badge badge-danger">Incorrect</span>{% endif %}
+      </div>
+      <div class="q-text">{{ item.question.text|linebreaksbr }}</div>
+      {% for c in item.choices %}
+        <div class="option {% if c.is_correct %}correct{% elif c.picked %}wrong{% endif %}" style="cursor:default">
+          <span class="key">{% cycle 'A' 'B' 'C' 'D' 'E' 'F' %}</span><span>{{ c.text }}</span>
+          {% if c.picked %}<span class="tag badge">Your answer</span>{% endif %}
+        </div>
+      {% endfor %}
+      {% resetcycle %}
+      {% if item.question.explanation %}<div class="explain"><i data-lucide="lightbulb"></i><div>{{ item.question.explanation }}</div></div>{% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

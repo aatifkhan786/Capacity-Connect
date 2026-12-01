@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}{{ person.display_name }}{% endblock %}
+{% block content %}
+<div class="card mb-2" style="padding:0;overflow:hidden">
+  <div style="height:110px;background:linear-gradient(120deg,#f8fbff,#e0f2fe);border-bottom:1px solid var(--border)"></div>
+  <div style="padding:0 1.5rem 1.5rem;margin-top:-42px">
+    <div class="flex between flex-wrap" style="align-items:flex-end">
+      <div class="flex" style="align-items:flex-end;gap:1rem">
+        <span class="avatar lg" style="background:{{ person.avatar_color }}">{{ person.initials }}</span>
+        <div><h1 class="mb-0">{{ person.display_name }}</h1>
+          <div class="muted small">{{ person.designation|default:person.get_role_display }}{% if person.department %} · {{ person.department }}{% endif %}{% if person.employee_id %} · {{ person.employee_id }}{% endif %}</div></div>
+      </div>
+      {% if is_me %}<div class="flex"><a href="{% url 'accounts:password_change' %}" class="btn btn-outline btn-sm"><i data-lucide="key-round"></i>Password</a><a href="{% url 'accounts:profile_edit' %}" class="btn btn-primary btn-sm"><i data-lucide="pencil"></i>Edit profile</a></div>{% endif %}
+    </div>
+    {% if person.bio %}<p class="mt-2 mb-0" style="color:var(--text-2)">{{ person.bio }}</p>{% endif %}
+  </div>
+</div>
+
+<div class="grid grid-4 mb-2">
+  <div class="card stat"><span class="stat-icon"><i data-lucide="{{ level.icon }}"></i></span><div><div class="stat-value">{{ points }}</div><div class="stat-label">Points · {{ level.name }}</div></div></div>
+  <div class="card stat"><span class="stat-icon cyan"><i data-lucide="book-open"></i></span><div><div class="stat-value">{{ courses|length }}</div><div class="stat-label">Courses enrolled</div></div></div>
+  <div class="card stat"><span class="stat-icon green"><i data-lucide="award"></i></span><div><div class="stat-value">{{ certificates|length }}</div><div class="stat-label">Certificates</div></div></div>
+  <div class="card stat"><span class="stat-icon amber"><i data-lucide="target"></i></span><div><div class="stat-value">{% if avg_score is not None %}{{ avg_score }}%{% else %}—{% endif %}</div><div class="stat-label">Avg. assessment score</div></div></div>
+</div>
+
+<div class="layout-main">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2><i data-lucide="book-open-check"></i>Learning record</h2></div>
+      {% for c in courses %}
+        <div class="course-row">
+          <span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+          <div class="grow"><a href="{{ c.get_absolute_url }}" style="font-weight:600;color:var(--text)">{{ c.title }}</a>
+            <div class="progress-row mt-1"><div class="progress {% if c.my_enrollment.is_completed %}success{% endif %}"><span style="width:{{ c.my_progress }}%"></span></div>{{ c.my_progress }}%</div></div>
+          {% if c.my_enrollment.is_completed %}<span class="badge badge-success">Completed</span>{% endif %}
+        </div>
+      {% empty %}<p class="muted">No courses yet.</p>{% endfor %}
+    </div>
+    {% if certificates %}
+    <div class="card">
+      <div class="card-head"><h2><i data-lucide="award"></i>Certificates</h2></div>
+      <div class="chips">{% for cert in certificates %}<a href="{{ cert.get_absolute_url }}" class="chip"><i data-lucide="award"></i>{{ cert.course.title }}</a>{% endfor %}</div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h3>Level progress</h3>
+      <div class="flex between small mb-1"><b>{{ level.name }}</b><span class="muted">{% if level.next_name %}{{ level.to_next }} pts to {{ level.next_name }}{% else %}Max level{% endif %}</span></div>
+      <div class="progress lg"><span style="width:{{ level.progress }}%"></span></div>
+    </div>
+    <div class="card">
+      <h3>Achievements</h3>
+      <div class="achievements mt-1">{% for b in badges %}<div class="achievement {% if b.earned %}earned{% endif %}" data-tip="{% if b.earned %}✓ {% else %}Locked · {% endif %}{{ b.description }}"><div class="medal"><i data-lucide="{{ b.icon }}"></i></div><div class="t">{{ b.name }}</div></div>{% endfor %}</div>
+    </div>
+    {% if posts %}
+    <div class="card">
+      <h3>Knowledge shared</h3>
+      {% for p in posts %}<a href="{{ p.get_absolute_url }}" class="list-item" style="color:inherit;text-decoration:none"><span class="list-icon"><i data-lucide="lightbulb"></i></span><div class="small grow"><b>{{ p.title }}</b></div></a>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

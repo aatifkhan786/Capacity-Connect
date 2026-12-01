@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}My Learning{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My Learning</h1><p>Track every course you're enrolled in.</p></div>
+  <a href="{% url 'courses:catalog' %}" class="btn btn-primary"><i data-lucide="plus"></i>Find a course</a>
+</div>
+<div class="tabs" data-tabs="learning">
+  <button class="tab active" data-target="tab-progress"><i data-lucide="loader"></i>In progress <span class="count">{{ in_progress|length }}</span></button>
+  <button class="tab" data-target="tab-done"><i data-lucide="check-circle-2"></i>Completed <span class="count">{{ completed|length }}</span></button>
+</div>
+<div class="tab-panel active" id="tab-progress" data-tab-panel="learning">
+  {% if in_progress %}<div class="grid grid-auto">{% for course in in_progress %}{% include "partials/course_card.html" %}{% endfor %}</div>
+  {% else %}<div class="card empty"><div class="empty-icon"><i data-lucide="book-open"></i></div><h3>Nothing in progress</h3><p>Enroll in a course to start learning.</p><a href="{% url 'courses:catalog' %}" class="btn btn-primary">Browse catalog</a></div>{% endif %}
+</div>
+<div class="tab-panel" id="tab-done" data-tab-panel="learning">
+  {% if completed %}<div class="grid grid-auto">{% for course in completed %}{% include "partials/course_card.html" %}{% endfor %}</div>
+  {% else %}<div class="card empty"><div class="empty-icon"><i data-lucide="flag"></i></div><h3>No completed courses yet</h3><p>Finish all lessons and pass the assessment to complete a course.</p></div>{% endif %}
+</div>
+{% endblock %}

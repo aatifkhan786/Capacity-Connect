@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Leaderboard</h1><p>{% if my_rank %}You're ranked <b>#{{ my_rank }}</b>{% if department %} in {{ department }}{% endif %}. {% endif %}Earn points by completing lessons, courses, assessments and sharing knowledge.</p></div>
+  <form method="get"><select name="department" class="input select" data-autosubmit style="min-width:220px">
+    <option value="">All departments</option>
+    {% for d in departments %}<option value="{{ d }}" {% if d == department %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select></form>
+</div>
+
+{% if podium %}
+<div class="podium">
+  {% for u in podium %}
+    <div class="podium-item {% if forloop.counter == 1 %}first{% elif forloop.counter == 3 %}third{% endif %}" style="{% if forloop.counter == 1 %}order:2{% elif forloop.counter == 2 %}order:1{% else %}order:3{% endif %}">
+      <span class="rank">{{ forloop.counter }}</span>
+      <span class="avatar lg" style="background:{{ u.avatar_color }};margin:0 auto .6rem">{{ u.initials }}</span>
+      <a href="{% url 'accounts:person' u.username %}" style="display:block;font-weight:800;color:var(--text)">{{ u.display_name }}</a>
+      <div class="muted small mb-1">{{ u.department|default:"—" }}</div>
+      <div class="pts">{{ u.points }} pts</div>
+      <span class="badge badge-warning mt-1"><i data-lucide="{{ u.level.icon }}"></i>{{ u.level.name }}</span>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Rank</th><th>Learner</th><th>Department</th><th>Level</th><th>Certificates</th><th class="text-right">Points</th></tr></thead>
+    <tbody>{% for u in rest %}
+      <tr class="{% if u == user %}me{% endif %}">
+        <td><span class="rank-num">{{ forloop.counter|add:3 }}</span></td>
+        <td><a href="{% url 'accounts:person' u.username %}" class="person"><span class="avatar sm" style="background:{{ u.avatar_color }}">{{ u.initials }}</span><span class="name">{{ u.display_name }}{% if u == user %} (you){% endif %}</span></a></td>
+        <td class="muted">{{ u.department|default:"—" }}</td>
+        <td><span class="badge"><i data-lucide="{{ u.level.icon }}"></i>{{ u.level.name }}</span></td>
+        <td>{{ u.num_certificates }}</td>
+        <td class="text-right"><b style="color:var(--primary-text)">{{ u.points }}</b></td>
+      </tr>
+    {% empty %}{% if not podium %}<tr><td colspan="6" class="center muted">No learners found.</td></tr>{% endif %}{% endfor %}</tbody>
+  </table></div>
+</div>
+<div class="grid grid-4 mt-2">
+  <div class="card small"><b>Lesson completed</b><div class="stat-value" style="color:var(--primary-text)">+10</div></div>
+  <div class="card small"><b>Course completed</b><div class="stat-value" style="color:var(--success)">+100</div></div>
+  <div class="card small"><b>Assessment (best score ÷ 2)</b><div class="stat-value" style="color:var(--warning)">≤ 50</div></div>
+  <div class="card small"><b>Post / comment shared</b><div class="stat-value" style="color:var(--accent)">+15 / +5</div></div>
+</div>
+{% endblock %}

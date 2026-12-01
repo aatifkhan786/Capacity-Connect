@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block content %}
+<form method="post" id="quiz-form" data-time-limit="{{ time_limit_seconds }}" style="max-width:860px;margin:0 auto">
+  {% csrf_token %}
+  <div class="card quiz-bar">
+    <div><b>{{ quiz.title }}</b><div class="muted tiny">Attempt {{ attempt_number }} · <span id="answered-count">0</span>/{{ questions|length }} answered</div></div>
+    <div class="q-dots">{% for q in questions %}<span class="q-dot" data-dot="{{ forloop.counter0 }}">{{ forloop.counter }}</span>{% endfor %}</div>
+    {% if time_limit_seconds %}<div class="timer" id="timer"><i data-lucide="timer"></i><span>--:--</span></div>{% endif %}
+  </div>
+
+  {% for q in questions %}
+    <div class="card question" id="q{{ forloop.counter }}">
+      <div class="q-num">Question {{ forloop.counter }} of {{ questions|length }} · {{ q.points }} point{{ q.points|pluralize }}</div>
+      <div class="q-text">{{ q.text|linebreaksbr }}</div>
+      {% for c in q.choice_list %}
+        <label class="option">
+          <input type="radio" name="q_{{ q.pk }}" value="{{ c.pk }}">
+          <span class="key">{% cycle 'A' 'B' 'C' 'D' 'E' 'F' %}</span>
+          <span>{{ c.text }}</span>
+        </label>
+      {% endfor %}
+      {% resetcycle %}
+    </div>
+  {% endfor %}
+
+  <div class="card flex between flex-wrap">
+    <span class="muted small"><i data-lucide="shield-check" style="vertical-align:middle"></i> Review your answers before submitting.</span>
+    <button class="btn btn-primary btn-lg"><i data-lucide="send"></i>Submit assessment</button>
+  </div>
+</form>
+{% endblock %}

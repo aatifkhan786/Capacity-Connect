@@ -1,0 +1,67 @@
+<div class="notif-backdrop" id="notif-backdrop" hidden></div>
+<aside class="notif-drawer" id="notif-drawer" aria-label="Notifications" aria-hidden="true" hidden
+       data-feed-url="{% url 'core:announcements_feed' %}"
+       data-latest-ts="{% if latest_announcement %}{{ latest_announcement.created_at|date:'U' }}{% else %}0{% endif %}">
+  <div class="notif-drawer-head">
+    <div class="flex" style="gap:.55rem">
+      <span class="stat-icon" style="width:34px;height:34px"><i data-lucide="bell"></i></span>
+      <div>
+        <h3 class="mb-0" style="font-size:1.05rem">Notifications</h3>
+        <div class="muted tiny">Updates &amp; schedules from Trainers</div>
+      </div>
+    </div>
+    <button type="button" class="icon-btn" id="notif-close" aria-label="Close notifications"><i data-lucide="x"></i></button>
+  </div>
+
+  {% if user.is_trainer %}
+    <div class="notif-send-box">
+      <button type="button" class="btn btn-primary btn-sm btn-block" id="notif-compose-toggle">
+        <i data-lucide="send"></i>Send Notification to All Users
+      </button>
+      <form method="post" action="{% url 'core:announcements' %}" class="notif-compose-form" id="notif-compose-form" hidden>
+        {% csrf_token %}
+        <input type="text" name="title" maxlength="200" required class="input" placeholder="Notification title…">
+        <select name="priority" class="input select">
+          <option value="info">Information</option>
+          <option value="important">Important</option>
+          <option value="urgent">Urgent</option>
+        </select>
+        <textarea name="body" rows="3" required class="input" placeholder="Write announcement or schedule details…"></textarea>
+        <div class="flex" style="gap:.45rem">
+          <button type="button" class="btn btn-ghost btn-sm" id="notif-compose-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm grow"><i data-lucide="megaphone"></i>Broadcast Now</button>
+        </div>
+        <div class="tiny" id="notif-compose-msg"></div>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="notif-drawer-body" id="notif-list">
+    {% for a in portal_notifications %}
+      <article class="notif-item {{ a.priority }}">
+        <div class="notif-item-top">
+          <span class="badge {% if a.priority == 'urgent' %}badge-danger{% elif a.priority == 'important' %}badge-warning{% else %}badge-primary{% endif %}">{{ a.get_priority_display }}</span>
+          <span class="muted tiny">{{ a.created_at|timesince }} ago</span>
+          {% if user.is_portal_admin or a.author_id == user.pk %}
+            <form method="post" action="{% url 'core:announcement_delete' a.pk %}" data-notif-delete class="inline-form" style="margin-left:auto">
+              {% csrf_token %}
+              <button type="submit" class="notif-del-btn" title="Remove notification" aria-label="Remove"><i data-lucide="trash-2"></i></button>
+            </form>
+          {% endif %}
+        </div>
+        <h4>{{ a.title }}</h4>
+        <p>{{ a.body|linebreaksbr }}</p>
+        <div class="notif-sender">
+          <span class="avatar sm" style="background:{{ a.author.avatar_color|default:'#2563eb' }};width:22px;height:22px;font-size:.62rem">{{ a.author.initials|default:'TT' }}</span>
+          <span>{{ a.author.display_name|default:'Training Team' }}</span>
+          <span>· {{ a.created_at|date:"d M, H:i" }}</span>
+        </div>
+      </article>
+    {% empty %}
+      <div class="notif-empty">
+        <i data-lucide="bell-off"></i>
+        <p class="mb-0">No notifications yet. Updates from trainers will appear here.</p>
+      </div>
+    {% endfor %}
+  </div>
+</aside>

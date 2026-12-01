@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if lesson %}Edit lesson{% else %}New lesson{% endif %}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' course.slug %}">{{ course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>{{ module.title }}</div>
+<div class="page-head"><div><h1>{% if lesson %}Edit lesson{% else %}Add a lesson{% endif %}</h1><p>Module: {{ module.title }}</p></div></div>
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {% csrf_token %}
+  {% include "partials/form_fields.html" %}
+  <div class="callout mt-2"><i data-lucide="info"></i><div class="small">Formatting: <code>## Heading</code> · <code>- bullet</code> · <code>1. numbered</code> · <code>**bold**</code> · <code>`code`</code> · <code>&gt; key takeaway</code> · <code>[link](https://…)</code></div></div>
+  <div class="form-actions"><a href="{% url 'courses:manage' course.slug %}" class="btn btn-ghost">Cancel</a><button class="btn btn-primary"><i data-lucide="save"></i>Save lesson</button></div>
+</form>
+{% endblock %}

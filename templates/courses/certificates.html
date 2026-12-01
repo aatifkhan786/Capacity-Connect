@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}My Certificates{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My Certificates</h1><p>Every certificate has a unique code that anyone can verify.</p></div>
+  <a href="{% url 'courses:verify' %}" class="btn btn-outline"><i data-lucide="badge-check"></i>Verify a certificate</a>
+</div>
+{% if certificates %}
+<div class="grid grid-auto">
+  {% for cert in certificates %}
+    <div class="card" style="border-top:4px solid {{ cert.course.color }}">
+      <div class="flex mb-2">
+        <span class="stat-icon amber"><i data-lucide="award"></i></span>
+        <div class="grow"><h3 class="mb-0">{{ cert.course.title }}</h3><div class="muted tiny">Issued {{ cert.issued_at|date:"d M Y" }}</div></div>
+      </div>
+      <div class="flex between small"><span class="muted">Certificate ID</span><code>{{ cert.code }}</code></div>
+      <div class="flex mt-2">
+        <a href="{{ cert.get_absolute_url }}" class="btn btn-primary btn-sm grow"><i data-lucide="eye"></i>View &amp; print</a>
+        <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('{{ request.scheme }}://{{ request.get_host }}{{ cert.get_absolute_url }}');this.textContent='Link copied!'"><i data-lucide="link"></i>Share</button>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty"><div class="empty-icon"><i data-lucide="award"></i></div><h3>No certificates yet</h3><p>Complete a course — all lessons plus its assessment — to earn your first certificate.</p><a href="{% url 'courses:my_learning' %}" class="btn btn-primary">Go to My Learning</a></div>
+{% endif %}
+{% endblock %}

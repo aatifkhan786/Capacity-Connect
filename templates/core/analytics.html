@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}Analytics{% endblock %}
+{% block chart_lib %}{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Training Analytics</h1><p>{% if user.is_portal_admin %}Organisation-wide{% else %}Your courses'{% endif %} learning performance at a glance.</p></div>
+  <a href="{% url 'core:export' %}" class="btn btn-primary"><i data-lucide="download"></i>Export report (CSV)</a>
+</div>
+
+<div class="grid grid-4 mb-2">
+  <div class="card stat"><span class="stat-icon"><i data-lucide="users"></i></span><div><div class="stat-value">{{ summary.learners }}</div><div class="stat-label">Active learners{% if user.is_portal_admin %} of {{ summary.total_users }}{% endif %}</div></div></div>
+  <div class="card stat"><span class="stat-icon cyan"><i data-lucide="book-marked"></i></span><div><div class="stat-value">{{ summary.enrollments }}</div><div class="stat-label">Enrollments · {{ summary.courses }} courses</div></div></div>
+  <div class="card stat"><span class="stat-icon green"><i data-lucide="trending-up"></i></span><div><div class="stat-value">{{ summary.completion_rate }}%</div><div class="stat-label">Completion rate</div></div></div>
+  <div class="card stat"><span class="stat-icon amber"><i data-lucide="target"></i></span><div><div class="stat-value">{{ summary.avg_score }}%</div><div class="stat-label">Avg score · {{ summary.pass_rate }}% pass</div></div></div>
+</div>
+
+<div class="grid grid-2 mb-2">
+  <div class="card"><div class="card-head"><h3><i data-lucide="line-chart"></i>Enrollment trend</h3><span class="muted small">Last 6 months</span></div><div class="chart-box"><canvas id="trendChart"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3><i data-lucide="bar-chart-3"></i>Course performance</h3><span class="muted small">Top 8 by enrollment</span></div><div class="chart-box"><canvas id="courseChart"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3><i data-lucide="building-2"></i>Department participation</h3></div><div class="chart-box"><canvas id="deptChart"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3><i data-lucide="pie-chart"></i>Enrollments by category</h3></div><div class="chart-box"><canvas id="catChart"></canvas></div></div>
+</div>
+
+<div class="layout-main">
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-head"><h3><i data-lucide="table"></i>Course breakdown</h3></div>
+      <div class="table-wrap mt-1"><table class="table">
+        <thead><tr><th>Course</th><th>Instructor</th><th>Enrolled</th><th>Completed</th><th>Completion</th></tr></thead>
+        <tbody>{% for row in course_rows %}
+          <tr><td><a href="{% url 'courses:learners' row.course.slug %}" class="name">{{ row.course.title }}</a></td>
+            <td class="muted">{{ row.course.instructor.display_name|default:"—" }}</td><td>{{ row.enrolled }}</td><td>{{ row.completed }}</td>
+            <td style="min-width:140px"><div class="progress-row"><div class="progress success"><span style="width:{{ row.rate }}%"></span></div>{{ row.rate }}%</div></td></tr>
+        {% empty %}<tr><td colspan="5" class="center muted">No courses yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    <div class="card flush">
+      <div class="card-head"><h3><i data-lucide="clipboard-check"></i>Assessment performance</h3></div>
+      <div class="table-wrap mt-1"><table class="table">
+        <thead><tr><th>Assessment</th><th>Attempts</th><th>Average</th><th>Pass rate</th></tr></thead>
+        <tbody>{% for q in quiz_stats %}
+          <tr><td><a href="{% url 'assessments:builder' q.quiz.pk %}" class="name">{{ q.quiz.title }}</a><div class="muted tiny">{{ q.course.title }}</div></td>
+            <td>{{ q.attempts }}</td><td><b class="{{ q.avg|pct_class }}">{{ q.avg }}%</b></td>
+            <td><span class="badge {% if q.pass_rate >= 70 %}badge-success{% elif q.pass_rate >= 40 %}badge-warning{% else %}badge-danger{% endif %}">{{ q.pass_rate }}%</span></td></tr>
+        {% empty %}<tr><td colspan="4" class="center muted">No attempts recorded yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3><i data-lucide="trophy"></i>Top learners</h3></div>
+      {% for person, pts in leaders %}
+        <a href="{% url 'accounts:person' person.username %}" class="list-item" style="color:inherit;text-decoration:none">
+          <span class="rank-num">{{ forloop.counter }}</span>
+          <span class="avatar sm" style="background:{{ person.avatar_color }}">{{ person.initials }}</span>
+          <div class="grow"><b class="small">{{ person.display_name }}</b><div class="muted tiny">{{ person.department|default:"—" }}</div></div>
+          <b style="color:var(--primary-text)">{{ pts }}</b>
+        </a>
+      {% empty %}<p class="muted small">No learner activity yet.</p>{% endfor %}
+    </div>
+    <div class="card stat"><span class="stat-icon amber"><i data-lucide="award"></i></span><div><div class="stat-value">{{ summary.certificates }}</div><div class="stat-label">Certificates issued</div></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ trend_chart|json_script:"trend-data" }}
+{{ course_chart|json_script:"course-data" }}
+{{ dept_chart|json_script:"dept-data" }}
+{{ cat_chart|json_script:"cat-data" }}
+<script>
+const D = (id) => JSON.parse(document.getElementById(id).textContent);
+const trend = D("trend-data"), course = D("course-data"), dept = D("dept-data"), cat = D("cat-data");
+const base = { maintainAspectRatio: false, interaction: { mode: "index", intersect: false } };
+ccChart("trendChart", { type: "line", data: { labels: trend.labels, datasets: [
+  { label: "Enrollments", data: trend.enrolled, borderColor: "#6366f1", backgroundColor: "rgba(99,102,241,.15)", fill: true, tension: .35 },
+  { label: "Completions", data: trend.completed, borderColor: "#10b981", backgroundColor: "rgba(16,185,129,.12)", fill: true, tension: .35 } ] },
+  options: Object.assign({}, base, { scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }) });
+ccChart("courseChart", { type: "bar", data: { labels: course.labels, datasets: [
+  { label: "Enrolled", data: course.enrolled, backgroundColor: "#6366f1", borderRadius: 6 },
+  { label: "Completed", data: course.completed, backgroundColor: "#10b981", borderRadius: 6 } ] },
+  options: Object.assign({}, base, { indexAxis: "y", scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } }) });
+ccChart("deptChart", { type: "bar", data: { labels: dept.labels, datasets: [
+  { label: "Learners", data: dept.learners, backgroundColor: "#0891b2", borderRadius: 6 },
+  { label: "Course completions", data: dept.completed, backgroundColor: "#f59e0b", borderRadius: 6 } ] },
+  options: Object.assign({}, base, { scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }) });
+ccChart("catChart", { type: "doughnut", data: { labels: cat.labels, datasets: [{ data: cat.values, backgroundColor: cat.colors, borderWidth: 0 }] },
+  options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "right" } } } });
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load static portal %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="lh-stack">
+  <section class="lh-hero">
+    <div class="lh-hero-body">
+      <div class="lh-hero-top">
+        <span class="badge badge-primary">
+          <i data-lucide="sparkles"></i>
+          {% if user.department or user.designation %}
+            {{ user.department|default:"Learner" }}{% if user.designation %} · {{ user.designation }}{% endif %}
+          {% else %}
+            Learner Portal
+          {% endif %}
+        </span>
+        {% if not user.designation %}
+          <a href="{% url 'accounts:profile_edit' %}" class="tiny">Set your role in Profile &rarr;</a>
+        {% endif %}
+      </div>
+
+      <h1>Good {% if hour < 12 %}morning{% elif hour < 17 %}afternoon{% else %}evening{% endif %}, {{ user.first_name|default:user.username }}!</h1>
+      <p class="lh-lead">
+        {% if has_profile_match %}
+          Everything ready for your growth as a <b>{{ user.designation|default:user.department }}</b> — explore video courses, practise assessments, or ask AI what to learn next.
+        {% else %}
+          Everything in one place to build your skills — explore video courses, practise assessments, or ask AI for guidance.
+        {% endif %}
+      </p>
+
+      <div class="lh-actions">
+        <a href="{% url 'courses:catalog' %}" class="btn btn-primary"><i data-lucide="compass"></i>Browse Courses</a>
+        <a href="{% url 'courses:competencies' %}" class="btn btn-outline"><i data-lucide="bot"></i>Ask AI Assistant</a>
+      </div>
+    </div>
+
+    <div class="lh-hero-visual">
+      <img src="{% static 'img/hero-learning.jpg' %}" alt="Capacity Connect interactive learning workspace">
+    </div>
+  </section>
+
+  <section class="lh-section">
+    <div class="lh-section-head">
+      <div>
+        <h2>What&rsquo;s here for you</h2>
+        <p class="muted small mb-0">Choose where you want to start today.</p>
+      </div>
+    </div>
+    <div class="grid grid-4 lh-discover-grid">
+      <a href="{% url 'courses:catalog' %}" class="lh-discover-card">
+        <span class="stat-icon"><i data-lucide="play-circle"></i></span>
+        <div class="lh-disc-title">{{ portal_totals.courses }} Courses</div>
+        <p>Video lessons across {{ portal_totals.categories }} technical, communication &amp; domain fields.</p>
+        <span class="lh-disc-link">Explore courses &rarr;</span>
+      </a>
+      <a href="{% url 'assessments:mine' %}" class="lh-discover-card">
+        <span class="stat-icon green"><i data-lucide="clipboard-check"></i></span>
+        <div class="lh-disc-title">{{ portal_totals.assessments }} Assessments</div>
+        <p>Topic-wise practice tests with instant feedback and explanations.</p>
+        <span class="lh-disc-link">Take a test &rarr;</span>
+      </a>
+      <a href="{% url 'courses:competencies' %}" class="lh-discover-card">
+        <span class="stat-icon cyan"><i data-lucide="bot"></i></span>
+        <div class="lh-disc-title">AI Assistant</div>
+        <p>Get personalised course &amp; quiz recommendations based on your role.</p>
+        <span class="lh-disc-link">Chat with AI &rarr;</span>
+      </a>
+      <a href="{% url 'knowledge:list' %}" class="lh-discover-card">
+        <span class="stat-icon amber"><i data-lucide="lightbulb"></i></span>
+        <div class="lh-disc-title">Knowledge Hub</div>
+        <p>Read practical tips, articles, and discussions shared by peers.</p>
+        <span class="lh-disc-link">Open hub &rarr;</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="lh-section">
+    <div class="lh-section-head">
+      <div>
+        <h2>{% if has_profile_match %}Recommended for {{ user.designation|default:user.department }}{% else %}Recommended courses{% endif %}</h2>
+        <p class="muted small mb-0">Picked to match your role and learning track.</p>
+      </div>
+      <a href="{% url 'courses:catalog' %}" class="small">View all {{ portal_totals.courses }} courses &rarr;</a>
+    </div>
+    <div class="grid grid-3 lh-card-grid">
+      {% for course in recommended %}
+        {% include "partials/course_card.html" %}
+      {% empty %}
+        <div class="card"><p class="muted mb-0">Explore the <a href="{% url 'courses:catalog' %}">Course Catalog</a> to begin learning.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card lh-fields-card">
+    <div class="lh-section-head" style="margin-bottom:1.15rem">
+      <div>
+        <h2 style="font-size:1.1rem">Learning fields</h2>
+        <p class="muted small mb-0">Pick any field to explore its courses and video lessons.</p>
+      </div>
+      <a href="{% url 'courses:catalog' %}" class="tiny">All fields &rarr;</a>
+    </div>
+    <div class="lh-field-pills">
+      {% for cat in categories %}
+        <a href="{% url 'courses:catalog' %}?category={{ cat.slug }}" class="lh-field-pill">
+          <i data-lucide="{{ cat.icon }}"></i>
+          <span>{{ cat.name }}</span>
+          <span class="lh-field-count">{{ cat.course_count }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

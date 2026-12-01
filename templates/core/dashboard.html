@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}Dashboard{% endblock %}
+{% block chart_lib %}{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>{% endblock %}
+{% block content %}
+<div class="banner dash-banner dash-section">
+  <div style="position:relative;z-index:1">
+    <div class="flex" style="gap:1rem;align-items:center;margin-bottom:.75rem">
+      <span class="avatar lg" style="background:{{ user.avatar_color }}">{{ user.initials }}</span>
+      <div>
+        <h1 class="mb-0">Good {% if hour < 12 %}morning{% elif hour < 17 %}afternoon{% else %}evening{% endif %}, {{ user.display_name }}! 👋</h1>
+        <div class="muted small" style="margin-top:.2rem">
+          {{ user.designation|default:user.get_role_display }}{% if user.department %} · {{ user.department }}{% endif %}{% if user.employee_id %} · {{ user.employee_id }}{% endif %}
+        </div>
+      </div>
+    </div>
+    {% if user.bio %}
+      <p class="mb-0" style="max-width:62ch">{{ user.bio }}</p>
+    {% else %}
+      <p class="mb-0">{% if in_progress %}You have {{ in_progress|length }} course{{ in_progress|length|pluralize }} in progress. Keep the momentum going!{% else %}Explore the catalog and start building new skills today.{% endif %}</p>
+    {% endif %}
+    {% if in_progress %}
+      <div class="flex flex-wrap mt-2" style="gap:.65rem">
+        <a href="{% url 'courses:learn' in_progress.0.slug %}" class="btn btn-primary"><i data-lucide="play"></i>Resume learning</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="level-box">
+    <div class="flex between"><span class="flex"><i data-lucide="{{ level.icon }}"></i><b>{{ level.name }}</b></span><b>{{ points }} pts</b></div>
+    <div class="progress mt-1"><span style="width:{{ level.progress }}%"></span></div>
+    <div class="tiny mt-1" style="opacity:.85">{% if level.next_name %}{{ level.to_next }} pts to reach {{ level.next_name }}{% else %}Top level reached — amazing!{% endif %}</div>
+  </div>
+</div>
+
+<div class="grid grid-4 dash-section dash-stats">
+  <div class="card stat"><span class="stat-icon"><i data-lucide="book-open"></i></span><div><div class="stat-value">{{ stats.enrolled }}</div><div class="stat-label">Enrolled courses</div></div></div>
+  <div class="card stat"><span class="stat-icon green"><i data-lucide="check-circle-2"></i></span><div><div class="stat-value">{{ stats.completed }}</div><div class="stat-label">Completed</div></div></div>
+  <div class="card stat"><span class="stat-icon amber"><i data-lucide="award"></i></span><div><div class="stat-value">{{ stats.certificates }}</div><div class="stat-label">Certificates</div></div></div>
+  <div class="card stat"><span class="stat-icon cyan"><i data-lucide="target"></i></span><div><div class="stat-value">{{ stats.avg_score }}%</div><div class="stat-label">Avg. assessment score</div></div></div>
+</div>
+
+{% if trainer %}
+<div class="card mb-2">
+  <div class="card-head">
+    <h2><i data-lucide="pen-tool"></i>Training overview</h2>
+    <div class="flex"><a href="{% url 'courses:create' %}" class="btn btn-primary btn-sm"><i data-lucide="plus"></i>New course</a><a href="{% url 'core:analytics' %}" class="btn btn-outline btn-sm"><i data-lucide="bar-chart-3"></i>Analytics</a></div>
+  </div>
+  <div class="grid grid-4 mb-2">
+    <div><div class="stat-value">{{ trainer.courses }}</div><div class="stat-label">{% if user.is_portal_admin %}Total courses{% else %}Your courses{% endif %} · {{ trainer.published }} live</div></div>
+    <div><div class="stat-value">{{ trainer.learners }}</div><div class="stat-label">Unique learners</div></div>
+    <div><div class="stat-value">{{ trainer.enrollments }}</div><div class="stat-label">Enrollments</div></div>
+    <div><div class="stat-value">{{ trainer.completion_rate }}%</div><div class="stat-label">Completion rate</div></div>
+  </div>
+  <div class="grid grid-2">
+    <div>
+      <div class="label mb-1">Most popular</div>
+      {% for c in trainer.top_courses %}
+        <div class="course-row">
+          <span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+          <div class="grow"><a href="{% url 'courses:manage' c.slug %}" style="font-weight:600;color:var(--text)">{{ c.title }}</a><div class="muted tiny">{{ c.num_enrolled }} learners · {{ c.num_lessons }} lessons</div></div>
+          {% if c.is_published %}<span class="badge badge-success">Live</span>{% else %}<span class="badge">Draft</span>{% endif %}
+        </div>
+      {% empty %}<p class="muted">No courses yet — create your first one.</p>{% endfor %}
+    </div>
+    <div>
+      <div class="label mb-1">Latest assessment attempts</div>
+      {% for a in trainer.recent_attempts %}
+        <div class="course-row">
+          <span class="avatar sm" style="background:{{ a.user.avatar_color }}">{{ a.user.initials }}</span>
+          <div class="grow"><div style="font-weight:600">{{ a.user.display_name }}</div><div class="muted tiny">{{ a.quiz.title }} · {{ a.submitted_at|timesince }} ago</div></div>
+          <span class="badge {% if a.passed %}badge-success{% else %}badge-danger{% endif %}">{{ a.score|floatformat:0 }}%</span>
+        </div>
+      {% empty %}<p class="muted">No attempts yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="layout-main dash-layout">
+  <div class="dash-stack">
+    {% if mandatory_pending %}
+    <div class="callout warning">
+      <i data-lucide="shield-alert"></i>
+      <div><b>Mandatory training pending:</b>
+        {% for c in mandatory_pending %}<a href="{{ c.get_absolute_url }}">{{ c.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+        Please complete {% if mandatory_pending|length > 1 %}these{% else %}this{% endif %} as soon as possible.</div>
+    </div>
+    {% endif %}
+
+    <div class="card dash-card">
+      <div class="card-head"><h2><i data-lucide="play-circle"></i>Continue learning</h2><a href="{% url 'courses:my_learning' %}" class="small">View all</a></div>
+      {% for c in in_progress %}
+        <div class="course-row">
+          <span class="thumb" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+          <div class="grow">
+            <a href="{{ c.get_absolute_url }}" style="font-weight:700;color:var(--text)">{{ c.title }}</a>
+            <div class="muted tiny mb-1">{% if c.my_enrollment.last_lesson %}Last viewed: {{ c.my_enrollment.last_lesson.title }}{% else %}Not started yet{% endif %}</div>
+            <div class="progress-row"><div class="progress"><span style="width:{{ c.my_progress }}%"></span></div>{{ c.my_progress }}%</div>
+          </div>
+          <a href="{% url 'courses:learn' c.slug %}" class="btn btn-soft btn-sm"><i data-lucide="play"></i><span>Continue</span></a>
+        </div>
+      {% empty %}
+        <div class="empty"><div class="empty-icon"><i data-lucide="book-open"></i></div><h3>No courses in progress</h3><p>Pick a course from the catalog to get started.</p><a href="{% url 'courses:catalog' %}" class="btn btn-primary">Explore courses</a></div>
+      {% endfor %}
+    </div>
+
+    {% if completed_courses %}
+    <div class="card dash-card">
+      <div class="card-head"><h2><i data-lucide="check-circle-2"></i>Completed courses</h2><a href="{% url 'courses:my_learning' %}" class="small">My learning</a></div>
+      {% for c in completed_courses %}
+        <div class="course-row">
+          <span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+          <div class="grow">
+            <a href="{{ c.get_absolute_url }}" style="font-weight:600;color:var(--text)">{{ c.title }}</a>
+            <div class="progress-row mt-1"><div class="progress success"><span style="width:{{ c.my_progress }}%"></span></div>{{ c.my_progress }}%</div>
+          </div>
+          <span class="badge badge-success">Completed</span>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if certificates %}
+    <div class="card dash-card">
+      <div class="card-head"><h2><i data-lucide="award"></i>Earned certificates</h2><a href="{% url 'courses:certificates' %}" class="small">All certificates</a></div>
+      <div class="chips">
+        {% for cert in certificates %}
+          <a href="{{ cert.get_absolute_url }}" class="chip"><i data-lucide="award"></i>{{ cert.course.title }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card dash-card">
+      <div class="card-head"><h2><i data-lucide="activity"></i>Learning activity</h2><span class="muted small">Lessons completed · last 14 days</span></div>
+      <div class="chart-box sm"><canvas id="activityChart"></canvas></div>
+    </div>
+
+    <div class="card dash-card">
+      <div class="card-head">
+        <h2><i data-lucide="trending-up"></i>Assessment score trend &amp; improvement focus</h2>
+        {% if stats.pass_rate is not None %}<span class="badge badge-primary">Pass rate: {{ stats.pass_rate }}%</span>{% endif %}
+      </div>
+      <div class="chart-box sm"><canvas id="scoreChart"></canvas></div>
+
+      {% if needs_improvement or low_progress_courses %}
+        <div class="mt-2" style="padding-top:1rem;border-top:1px solid #e2e8f0">
+          <div class="label mb-1" style="display:flex;align-items:center;gap:.4rem;color:#b45309">
+            <i data-lucide="alert-triangle" style="width:15px;height:15px"></i>Areas needing improvement
+          </div>
+          {% for item in needs_improvement %}
+            <div class="course-row">
+              <span class="list-icon" style="{% if item.passed %}background:var(--warning-soft);color:var(--warning){% else %}background:var(--danger-soft);color:var(--danger){% endif %}">
+                <i data-lucide="{% if item.passed %}trending-up{% else %}rotate-cw{% endif %}"></i>
+              </span>
+              <div class="grow">
+                <div style="font-weight:700;font-size:.9rem">{{ item.quiz.title }}</div>
+                <div class="muted tiny">
+                  Best score: <b>{{ item.best|floatformat:0 }}%</b> (Pass mark {{ item.quiz.pass_mark }}%) ·
+                  {% if not item.passed %}Not passed yet — review &amp; retry{% else %}Passed, room to raise score above 80%{% endif %}
+                </div>
+              </div>
+              <a href="{{ item.quiz.get_absolute_url }}" class="btn btn-outline btn-sm">Improve</a>
+            </div>
+          {% endfor %}
+          {% for c in low_progress_courses %}
+            <div class="course-row">
+              <span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+              <div class="grow">
+                <div style="font-weight:700;font-size:.9rem">{{ c.title }}</div>
+                <div class="progress-row mt-1"><div class="progress"><span style="width:{{ c.my_progress }}%"></span></div>{{ c.my_progress }}% done</div>
+              </div>
+              <a href="{% url 'courses:learn' c.slug %}" class="btn btn-soft btn-sm">Continue</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% elif attempts %}
+        <p class="muted small mt-2 mb-0" style="padding-top:.85rem;border-top:1px solid #e2e8f0">
+          Great consistency — all attempted assessments are at 80%+ and your active courses are progressing steadily.
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="card dash-card flush">
+      <div class="card-head"><h2><i data-lucide="history"></i>Recent attempt history</h2><a href="{% url 'assessments:mine' %}" class="small">All tests</a></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Assessment</th><th>Date</th><th>Score</th><th>Result</th><th></th></tr></thead>
+          <tbody>
+          {% for a in attempts %}
+            <tr>
+              <td><b>{{ a.quiz.title }}</b><div class="muted tiny">{{ a.quiz.course.title }}</div></td>
+              <td class="nowrap">{{ a.submitted_at|date:"d M Y, H:i" }}</td>
+              <td><b class="{{ a.score|pct_class }}">{{ a.score|floatformat:0 }}%</b></td>
+              <td>{% if a.passed %}<span class="badge badge-success">Passed</span>{% else %}<span class="badge badge-danger">Not passed</span>{% endif %}</td>
+              <td class="text-right"><a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">Review</a></td>
+            </tr>
+          {% empty %}<tr><td colspan="5" class="muted center" style="padding:1.5rem">No attempts yet. Launch a test from Assessments to track your performance.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if recommended %}
+    <div class="card dash-card">
+      <div class="card-head"><h2><i data-lucide="sparkles"></i>Recommended for you</h2><a href="{% url 'courses:catalog' %}" class="small">See catalog</a></div>
+      <div class="grid grid-3">{% for course in recommended %}{% include "partials/course_card.html" %}{% endfor %}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dash-stack">
+    <div class="card dash-card lc-badges-card">
+      <div class="card-head">
+        <h3><i data-lucide="trophy"></i>Achievements</h3>
+        <a href="{% url 'core:leaderboard' %}" class="small" style="display:inline-flex;align-items:center;gap:.3rem">Leaderboard <i data-lucide="arrow-right" style="width:14px;height:14px"></i></a>
+      </div>
+
+      {% if personal_achievements %}
+        <div class="lc-hex-row">
+          {% for a in personal_achievements|slice:":6" %}
+            {% if a.url %}
+              <a href="{{ a.url }}" class="lc-hex-item" data-tip="{{ a.title }} · {{ a.subtitle }} ({{ a.detail }})" style="text-decoration:none">
+                <div class="lc-hex-shield {{ a.tone }}"><i data-lucide="{{ a.icon }}"></i></div>
+                <span class="lc-hex-label">{{ a.title }}</span>
+                <span class="lc-hex-sub">{{ a.subtitle|truncatechars:18 }}</span>
+              </a>
+            {% else %}
+              <div class="lc-hex-item" data-tip="{{ a.title }} · {{ a.subtitle }} ({{ a.detail }})">
+                <div class="lc-hex-shield {{ a.tone }}"><i data-lucide="{{ a.icon }}"></i></div>
+                <span class="lc-hex-label">{{ a.title }}</span>
+                <span class="lc-hex-sub">{{ a.subtitle|truncatechars:18 }}</span>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        {% with latest=personal_achievements.0 %}
+          <div class="lc-badge-foot">
+            <div class="muted tiny">Top Personal Highlight</div>
+            <div class="lc-recent-name">{{ latest.title }} — {{ latest.subtitle }}</div>
+            <div class="muted tiny">{{ latest.detail }}{% if stats.passed_quizzes %} · {{ stats.passed_quizzes }} assessment{{ stats.passed_quizzes|pluralize }} passed{% endif %}</div>
+          </div>
+        {% endwith %}
+      {% else %}
+        <div class="lc-hex-empty">
+          <div class="lc-hex-shield empty"><i data-lucide="trophy"></i></div>
+          <div class="lc-recent-name">No personal achievements yet</div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if my_posts %}
+    <div class="card dash-card">
+      <div class="card-head"><h3><i data-lucide="lightbulb"></i>Knowledge shared</h3><a href="{% url 'knowledge:list' %}" class="small">Hub</a></div>
+      {% for p in my_posts %}
+        <a href="{{ p.get_absolute_url }}" class="list-item" style="color:inherit;text-decoration:none">
+          <span class="list-icon"><i data-lucide="lightbulb"></i></span>
+          <div class="small grow"><b>{{ p.title }}</b></div>
+        </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ activity_labels|json_script:"activity-labels" }}
+{{ activity_values|json_script:"activity-values" }}
+{{ score_labels|json_script:"score-labels" }}
+{{ score_values|json_script:"score-values" }}
+<script>
+const activity = JSON.parse(document.getElementById("activity-values").textContent);
+ccChart("activityChart", {
+  type: "line",
+  data: {
+    labels: JSON.parse(document.getElementById("activity-labels").textContent),
+    datasets: [{ label: "Lessons completed", data: activity, borderColor: "#2563eb", borderWidth: 2.5, tension: .4, fill: true,
+      pointRadius: activity.map((v) => (v ? 4 : 0)), pointHoverRadius: 6, pointBackgroundColor: "#2563eb", pointBorderColor: "#fff", pointBorderWidth: 2,
+      backgroundColor: (ctx) => {
+        const area = ctx.chart.chartArea;
+        if (!area) return "rgba(37,99,235,.15)";
+        const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+        g.addColorStop(0, "rgba(37,99,235,.32)");
+        g.addColorStop(1, "rgba(37,99,235,0)");
+        return g;
+      } }]
+  },
+  options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 10, displayColors: false } },
+    scales: { y: { beginAtZero: true, suggestedMax: Math.max(4, ...activity) + 1, ticks: { precision: 0 }, grid: { color: "rgba(148,163,184,.15)" }, border: { display: false } },
+              x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } } } }
+});
+
+const scoreValues = JSON.parse(document.getElementById("score-values").textContent);
+ccChart("scoreChart", {
+  type: "line",
+  data: {
+    labels: JSON.parse(document.getElementById("score-labels").textContent),
+    datasets: [{ label: "Score %", data: scoreValues, borderColor: "#0891b2", borderWidth: 2.5, tension: .35, fill: true,
+      pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: "#0891b2", pointBorderColor: "#fff", pointBorderWidth: 2,
+      backgroundColor: "rgba(8,145,178,.14)" }]
+  },
+  options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 10, displayColors: false } },
+    scales: { y: { min: 0, max: 100, grid: { color: "rgba(148,163,184,.15)" }, border: { display: false } },
+              x: { grid: { display: false }, border: { display: false } } } }
+});
+</script>
+{% endblock %}

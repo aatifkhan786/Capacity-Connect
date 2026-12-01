@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block body %}
+<div class="section center" style="padding-top:6rem">
+  <div class="empty"><div class="empty-icon" style="background:var(--danger-soft);color:var(--danger)"><i data-lucide="lock"></i></div>
+    <h1>Access denied</h1><p>You don't have permission to view this page.</p>
+    <a href="{% url 'core:home' %}" class="btn btn-primary">Go to dashboard</a></div>
+</div>
+{% endblock %}

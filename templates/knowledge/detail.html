@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'knowledge:list' %}">Knowledge Hub</a><i data-lucide="chevron-right" style="width:14px"></i>{{ post.get_kind_display }}</div>
+<div class="layout-main">
+  <div class="stack">
+    <article class="card kh-detail-card">
+      <div class="kh-vote-col">
+        <form method="post" action="{% url 'knowledge:like' post.pk %}" data-like>
+          {% csrf_token %}
+          <button type="submit" class="kh-vote-btn {% if is_liked %}liked{% endif %}" aria-label="Upvote post">
+            <i data-lucide="arrow-big-up"></i>
+            <span data-like-count>{{ num_likes }}</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="kh-post-main">
+        <div class="flex flex-wrap between mb-1">
+          <div class="kh-post-meta">
+            <a href="{% url 'accounts:person' post.author.username %}" class="kh-author-link">
+              <span class="avatar sm" style="background:{{ post.author.avatar_color }}">{{ post.author.initials }}</span>
+              <b>{{ post.author.display_name }}</b>
+            </a>
+            <span class="muted tiny">{{ post.author.designation|default:post.author.get_role_display }} · {{ post.created_at|date:"d M Y, H:i" }}</span>
+            <span class="badge {% if post.kind == 'question' %}badge-warning{% elif post.kind == 'tip' %}badge-success{% elif post.kind == 'resource' %}badge-info{% else %}badge-primary{% endif %}">{{ post.get_kind_display }}</span>
+          </div>
+          <div class="muted tiny"><i data-lucide="eye" style="width:14px;height:14px;vertical-align:-2px"></i> {{ post.views|add:1 }} views</div>
+        </div>
+
+        <h1 class="mt-1 mb-2">{{ post.title }}</h1>
+        <div class="prose">{{ post.body|markdown }}</div>
+
+        {% if post.image %}
+          <figure class="kh-detail-media">
+            <img src="{{ post.image.url }}" alt="Screenshot for {{ post.title }}" data-lightbox-src="{{ post.image.url }}" title="Click to zoom">
+            <figcaption class="muted tiny mt-1">Click screenshot to view full size</figcaption>
+          </figure>
+        {% endif %}
+
+        {% if post.link %}
+          <div class="callout mt-2"><i data-lucide="external-link"></i><div><b>Resource:</b> <a href="{{ post.link }}" target="_blank" rel="noopener">{{ post.link|truncatechars:70 }}</a></div></div>
+        {% endif %}
+
+        {% if post.tag_list %}
+          <div class="flex flex-wrap mt-2" style="gap:.4rem">
+            {% for t in post.tag_list %}<a href="{% url 'knowledge:list' %}?tag={{ t }}" class="tag">#{{ t }}</a>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="kh-actions-row mt-2" style="padding-top:.85rem;border-top:1px solid var(--border)">
+          <a href="#comments" class="kh-act-btn"><i data-lucide="message-square"></i><span>{{ total_comments }} comment{{ total_comments|pluralize }}</span></a>
+          <div class="kh-share-wrap" data-share-menu>
+            <button type="button" class="kh-act-btn" data-share-toggle aria-expanded="false">
+              <i data-lucide="share-2"></i><span>Share</span>
+            </button>
+            <div class="kh-share-dropdown" hidden>
+              <button type="button" class="kh-share-opt" data-copy-link="{{ abs_url }}">
+                <i data-lucide="link-2"></i><span>Copy link</span>
+              </button>
+              <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="kh-share-opt wa">
+                <i data-lucide="message-circle"></i><span>Share on WhatsApp</span>
+              </a>
+            </div>
+          </div>
+          <form method="post" action="{% url 'knowledge:save' post.pk %}" data-bookmark class="inline-form">
+            {% csrf_token %}
+            <button type="submit" class="kh-act-btn {% if is_saved %}saved{% endif %}">
+              <i data-lucide="bookmark"></i><span data-save-label>{% if is_saved %}Saved{% else %}Save{% endif %}</span>
+            </button>
+          </form>
+          {% if can_edit %}
+            <div class="flex" style="margin-left:auto;gap:.4rem">
+              <a href="{% url 'knowledge:edit' post.pk %}" class="btn btn-ghost btn-sm"><i data-lucide="pencil"></i>Edit</a>
+              <form method="post" action="{% url 'knowledge:delete' post.pk %}" class="inline-form" data-confirm="Delete this post?">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i>Delete</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+
+    <div class="card" id="comments">
+      <h2 class="flex"><i data-lucide="messages-square" style="color:var(--primary-text)"></i>{% if post.kind == 'question' %}Answers{% else %}Discussion{% endif %} ({{ total_comments }})</h2>
+
+      <form method="post" class="mb-2">
+        {% csrf_token %}
+        {{ form.body }}
+        {% for error in form.body.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        <div class="form-actions" style="margin-top:.6rem">
+          <button class="btn btn-primary btn-sm"><i data-lucide="send"></i>Post {% if post.kind == 'question' %}answer{% else %}comment{% endif %}</button>
+        </div>
+      </form>
+
+      <div class="kh-thread-list">
+        {% for c in comments %}
+          {% include "knowledge/_comment.html" with c=c post=post %}
+        {% empty %}
+          <p class="muted mb-0">No comments yet — start the conversation above.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Share this discussion</h3>
+      <p class="muted small">Send directly to classmates or study groups.</p>
+      <div class="stack" style="gap:.55rem">
+        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-success btn-block btn-sm"><i data-lucide="message-circle"></i>Share on WhatsApp</a>
+        <button type="button" class="btn btn-outline btn-block btn-sm" data-copy-link="{{ abs_url }}"><i data-lucide="link-2"></i><span>Copy Post Link</span></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>More {{ post.get_kind_display|lower }}s</h3>
+      {% for r in related %}
+        <a href="{{ r.get_absolute_url }}" class="list-item" style="color:inherit;text-decoration:none">
+          <span class="list-icon"><i data-lucide="file-text"></i></span>
+          <div class="grow small"><b>{{ r.title }}</b><div class="muted tiny">{{ r.author.display_name }}</div></div>
+        </a>
+      {% empty %}
+        <p class="muted small">Nothing else yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox modal for full-size screenshots -->
+<div class="kh-lightbox" id="kh-lightbox" hidden>
+  <button type="button" class="kh-lightbox-close" aria-label="Close screenshot"><i data-lucide="x"></i></button>
+  <img src="" alt="Screenshot zoom view">
+</div>
+{% endblock %}

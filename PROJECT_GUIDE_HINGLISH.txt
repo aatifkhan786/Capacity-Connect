@@ -1,0 +1,394 @@
+================================================================================
+CAPACITY CONNECT - PROJECT GUIDE (SIMPLE HINGLISH)
+================================================================================
+
+1. YE PROJECT HAI KYA? (WHAT IS THIS PROJECT?)
+--------------------------------------------------------------------------------
+"Capacity Connect" ek Digital Capacity Building aur Learning Management Portal
+(LMS) hai jo Python, Django 6.1 aur MongoDB (via `django-mongodb-backend`) par
+bana hai.
+
+Simple shabdon me:
+Ye ek company/organisation ka internal training portal hai jahan:
+- Employees (Learners) online courses me enroll kar sakte hain, lessons padh
+  sakte hain, timed quizzes de sakte hain, aur course complete hone par
+  automatically verified Certificate paa sakte hain.
+- Trainers courses, modules, lessons aur quizzes bana sakte hain aur learners ki
+  progress aur analytics dekh sakte hain.
+- Admins sabhi users ke roles manage kar sakte hain aur poori organisation ka
+  data aur analytics dekh sakte hain.
+- Sabhi log "Knowledge Hub" me articles, tips, aur questions share kar sakte
+  hain, aur points/badges ke zariye Leaderboard par aa sakte hain.
+
+
+2. KON SE FOLDER MAI KAISI FILES HAIN? (FOLDER STRUCTURE)
+--------------------------------------------------------------------------------
+Root Folder (`Pyhton project/`):
+- `manage.py`          : Django commands chalane ki main file (runserver, migrate,
+                         seed_demo, check, etc.).
+- `requirements.txt`   : Project ke required Python packages (Django 6.1,
+                         django-mongodb-backend, whitenoise, gunicorn).
+- `README.md`          : Detailed English documentation aur viva Q&A.
+- `venv/`              : Isolated Python virtual environment (packages yahin hain).
+
+Project Apps aur Folders:
+1) `capacity_connect/` (Main Project Configuration)
+   - `settings.py`     : Saari settings (MongoDB connection, installed apps,
+                         AUTH_USER_MODEL = "accounts.User", templates, static/media).
+   - `urls.py`         : Main URL router jo requests ko alag-alag apps me bhejta hai
+                         (`admin/`, `accounts/`, `courses/`, `assessments/`,
+                         `knowledge/`, aur `""` -> `core`).
+   - `apps.py`         : Django ke built-in admin/auth/contenttypes ke liye MongoDB
+                         `ObjectIdAutoField` config.
+   - `converters.py`   : `ObjectIdConverter` (`<oid:pk>`) taaki URLs me 24-char
+                         MongoDB ObjectId match ho sake.
+   - `wsgi.py` / `asgi.py` : Production server entry points.
+
+2) `accounts/` (Users, Auth, Profiles, Roles)
+   - `models.py`       : Custom `User` model (`AbstractUser` se bana) jisme `role`,
+                         `department`, `designation`, `employee_id`, `bio` hai.
+   - `forms.py`        : `LoginForm`, `RegisterForm`, `ProfileForm`,
+                         `StyledPasswordChangeForm`.
+   - `views.py`        : `LoginView`, `register`, `profile`, `profile_edit`,
+                         `PasswordChangeView`, `user_list`, `user_set_role`.
+   - `decorators.py`   : Permission checks -> `@trainer_required`, `@admin_required`,
+                         aur `can_manage_course(user, course)`.
+   - `urls.py`         : `/accounts/login/`, `/register/`, `/logout/`, `/profile/`,
+                         `/users/`, etc.
+
+3) `courses/` (Courses, Lessons, Progress, Certificates, Competencies)
+   - `models.py`       : `Category`, `Competency`, `Course`, `Module`, `Lesson`,
+                         `Enrollment`, `LessonProgress`, `Review`, `Certificate`.
+   - `views.py`        : Catalog, course detail, enroll, learning player (`learn`),
+                         lesson complete, certificates & public verify,
+                         competencies radar page, aur Trainer Studio views.
+   - `services.py`     : Progress percentage calculation (`progress_map`),
+                         `check_course_completion()` (auto certificate issue),
+                         aur course stats attach karne ke helpers.
+   - `forms.py`        : Course, Module, Lesson aur Review forms.
+   - `management/commands/seed_demo.py` & `_seed_data.py` :
+                         `python manage.py seed_demo` command jo demo users,
+                         courses, quizzes, certificates aur posts banata hai.
+
+4) `assessments/` (Quizzes, Questions, Grading)
+   - `models.py`       : `Quiz`, `Question`, `Choice`, `Attempt`.
+   - `views.py`        : `my_assessments`, `quiz_detail`, `quiz_take` (server-side
+                         auto grading), `attempt_result`, `quiz_create`,
+                         `quiz_builder`, `quiz_delete`, `question_delete`.
+   - `forms.py`        : `QuizForm` aur `QuestionForm`.
+
+5) `knowledge/` (Community Knowledge Hub)
+   - `models.py`       : `Post` (Article / Tip / Question / Resource) aur `Comment`.
+   - `views.py`        : Posts list/filter, create/edit/delete, detail + comment,
+                         aur `post_like` (JSON response for instant AJAX like).
+   - `forms.py`        : `PostForm` aur `CommentForm`.
+
+6) `core/` (Home, Dashboard, Analytics, Gamification)
+   - `views.py`        : `home`, `dashboard`, `analytics`, `export_report` (CSV),
+                         `leaderboard`, `announcements`, `search`.
+   - `services.py`     : Points calculation (`points_for`), Gamification levels
+                         (`level_for`), aur Badges (`badges_for`).
+   - `models.py`       : `Announcement` model.
+   - `context_processors.py` : Har page par common portal data (like announcements
+                         alert) bhejne ke liye.
+   - `templatetags/portal.py` : Custom template helpers aur formatting filters.
+
+7) Baaki Support Folders:
+   - `templates/`      : Saare HTML pages (`base.html`, `403.html`, `404.html`, aur
+                         har app ke sub-folders jaise `accounts/`, `courses/`, etc.).
+   - `static/`         : Custom CSS (`static/css/app.css`), JS (`static/js/app.js`),
+                         aur offline libraries (`chart.umd.min.js`, `lucide.min.js`).
+   - `media/`          : Uploaded lesson attachments yahan save hote hain.
+   - `mongo_migrations/` : Django built-in apps (`admin`, `auth`, `contenttypes`) ke
+                         MongoDB-compatible migrations.
+
+
+3. SIGN IN AUR SIGN UP KAISE HO RAHA HAI? (AUTH FLOW)
+--------------------------------------------------------------------------------
+Project me Django ka standard auth system use hua hai, par ek custom `User`
+model (`AUTH_USER_MODEL = "accounts.User"`) ke saath:
+
+A) SIGN UP (`/accounts/register/`):
+   1. User `/accounts/register/` par jaata hai (`accounts/views.py` -> `register`).
+   2. Agar user pehle se logged in hai to seedha `/dashboard/` par redirect hota hai.
+   3. `RegisterForm` (`UserCreationForm` se inherit) user se ye fields leta hai:
+      - `first_name`, `last_name`, `username`, `email` (required)
+      - `employee_id`, `department`, `designation`
+      - `password1`, `password2` (Django validation: min 6 chars, etc.)
+   4. Form valid hone par `form.save()` password ko PBKDF2-SHA256 hash karke
+      MongoDB ke `accounts_user` collection me save karta hai.
+   5. Security Note: Naya account hamesha default `role = "learner"` ke saath
+      banta hai. Koi bhi signup se Trainer ya Admin nahi ban sakta (sirf Admin
+      baad me role promote kar sakta hai).
+   6. Account bante hi `login(request, user)` automatically user ko sign in kar
+      deta hai aur `/dashboard/` par bhej deta hai.
+
+B) SIGN IN (`/accounts/login/`):
+   1. `accounts/views.py` me `LoginView` (Django ke `auth_views.LoginView` ka
+      subclass) `LoginForm` use karta hai.
+   2. Form `username` aur `password` check karta hai. Valid hone par Django
+      session (`django.contrib.sessions`) create hota hai aur user
+      `LOGIN_REDIRECT_URL` (`/dashboard/`) par redirect ho jaata hai.
+   3. Agar user pehle se logged in hai (`redirect_authenticated_user = True`), to
+      login page kholne par direct dashboard par bhej diya jaata hai.
+   4. Demo Login Feature (`templates/accounts/login.html`): Login page par 1-click
+      demo buttons hain (`admin`, `priya`, `aarav`, `meera`) jo form fields auto-
+      fill karne me help karte hain.
+
+C) SIGN OUT & PASSWORD CHANGE:
+   - Sign out: `/accounts/logout/` (`auth_views.LogoutView`) -> `LOGOUT_REDIRECT_URL`
+     (`/` home page) par bhejta hai.
+   - Password change: `/accounts/profile/password/` (`PasswordChangeView`), login
+     required hai.
+
+
+4. KITNI LEVEL KA HAI? (ROLES, GAMIFICATION & SKILL LEVELS)
+--------------------------------------------------------------------------------
+Is project me "Level" 3 alag jagah use hota hai — teeno ko simple tarike se samjho:
+
+(A) USER ACCESS ROLES — 3 LEVELS (Permissions)
+---------------------------------------------
+`accounts/models.py` (`User.Role`) aur `accounts/decorators.py` ke hisaab se:
+
+1. Level 1: Learner (`role = "learner"`)
+   - Default role sabhi naye users ke liye.
+   - Kya kar sakte hain:
+     * Course catalog dekhna aur courses me enroll karna
+     * Lessons padhna aur complete mark karna
+     * Quizzes/Assessments dena aur result review karna
+     * Certificates dekhna/download/verify karna
+     * Apni Competency (skill) profile dekhna
+     * Knowledge Hub me post likhna, comment aur like karna
+     * Leaderboard, Dashboard aur Profile dekhna/edit karna
+   - Restriction: Agar Learner Trainer ya Admin URL kholega to `403 Access Denied`
+     (`templates/403.html`) milega.
+
+2. Level 2: Trainer (`role = "trainer"`, check via `@trainer_required`)
+   - Learner ke saare features + ye extra powers:
+     * Course Studio (`/courses/studio/`) me naye Courses banana/edit/delete karna
+     * Modules aur Lessons add/edit karna (text, video link, file attachment)
+     * Quizzes aur Questions banana (`Quiz Builder`)
+     * Apne courses ke enrolled learners ki progress aur quiz results dekhna
+     * Analytics (`/analytics/`) aur CSV report export (sirf apne courses ka)
+     * Announcements post/delete karna (`/announcements/`)
+   - Note: `can_manage_course()` check karta hai ki Trainer sirf APNE banaye hue
+     courses hi edit kar sakta hai (jabki Admin sabhi courses edit kar sakta hai).
+
+3. Level 3: Administrator (`role = "admin"` ya `is_superuser`, `@admin_required`)
+   - Trainer ke saare features + poore portal ka control:
+     * User Management (`/accounts/users/`): Users search/filter karna aur kisi
+       bhi user ka role change karna (Learner <-> Trainer <-> Admin)
+     * Organization-wide Analytics aur CSV reports (sabhi courses ka data)
+     * Sabhi trainers ke courses aur announcements manage karna
+     * Django Admin Console (`/admin/`) par direct access
+
+(B) GAMIFICATION LEVELS — 5 LEVELS (Points System)
+--------------------------------------------------
+`core/services.py` me points database me store nahi hote, balki user ki real
+activity se live calculate hote hain:
+- Lesson complete karna    : +10 points
+- Poora Course complete    : +100 points
+- Quiz/Assessment          : Best score / 2 (maximum 50 points per quiz)
+- Knowledge Hub Post       : +15 points
+- Knowledge Hub Comment    : +5 points
+
+Iske hisaab se 5 Gamification Levels bante hain:
+  1. Starter  : 0+ points
+  2. Explorer : 150+ points
+  3. Achiever : 400+ points
+  4. Expert   : 800+ points
+  5. Master   : 1500+ points
+
+Saath hi 6 Badges milte hain:
+  - First Steps (pehla lesson complete)
+  - Course Finisher (1 poora course complete)
+  - Quiz Ace (kisi quiz me 100% score)
+  - Knowledge Sharer (1 post publish)
+  - Certified Pro (3 ya zyada certificates)
+  - Committed Learner (4 ya zyada courses me enroll)
+
+(C) COURSE & COMPETENCY LEVELS
+------------------------------
+- Course Difficulty (`Course.Level`): `Beginner`, `Intermediate`, `Advanced`.
+- Competency Proficiency (`courses/views.py`): Linked courses ke average progress
+  se calculate hota hai:
+  `Not started` (0%) -> `Awareness` (>0%) -> `Developing` (25%+) ->
+  `Proficient` (60%+) -> `Expert` (90%+).
+
+
+5. PROJECT FLOW KAISE KAAM KARTA HAI? (END-TO-END WORKFLOW)
+--------------------------------------------------------------------------------
+
+A) Technical Request Flow (Under the Hood):
+   Browser Request (e.g. GET /courses/ or POST /assessments/<id>/take/)
+        |
+        v
+   `capacity_connect/urls.py` -> Matching App `urls.py`
+        |
+        v
+   App `views.py` (`@login_required` / `@trainer_required` / `@admin_required`)
+        |
+        v
+   Business Logic (`services.py` + `forms.py`)
+        |
+        v
+   Django ORM -> `django-mongodb-backend` -> MongoDB (`capacity_connect` DB)
+        |
+        v
+   HTML Template (`templates/...`) render hokar Browser ko wapas response milta hai.
+
+B) Learner ka Complete Journey Flow:
+   1. Home Page (`/`) par landing stats aur featured courses dikhte hain.
+   2. User Sign In (`/accounts/login/`) ya Sign Up (`/accounts/register/`) karta hai.
+   3. Dashboard (`/dashboard/`) khulta hai: yahan greeting, enrolled/completed stats,
+      mandatory training alert, 14-day activity chart, recommended courses aur
+      achievements dikhte hain.
+   4. Catalog (`/courses/`) me search/filter karke course choose karta hai aur
+      Course Detail (`/courses/<slug>/`) par "Enroll" click karta hai (`Enrollment`
+      document banta hai).
+   5. Learning Player (`/courses/<slug>/learn/`) khulta hai:
+      - Left me Modules & Lessons ki list, right me current Lesson (text/video/file).
+      - System `Enrollment.last_lesson` yaad rakhta hai taaki next time wahin se
+        resume ho.
+      - "Mark complete" click karne par `LessonProgress` save hota hai aur
+        `check_course_completion()` chalta hai.
+   6. Assessment/Quiz (`/assessments/<id>/take/`):
+      - Server timer start session me save karta hai aur options browser ko bhejta
+        hai (correct answers browser ko kabhi nahi bheje jaate!).
+      - Submit karne par server-side grading hoti hai:
+        score = (earned_points / total_points) * 100
+      - `Attempt` document MongoDB me save hota hai aur pass hone par phir se
+        `check_course_completion()` chalta hai.
+   7. Auto Certificate Generation:
+      - Course progress formula (`courses/services.py`):
+        Progress % = (Completed Lessons + Passed Quizzes) / (Total Lessons + Total Quizzes) * 100
+      - Jaise hi Progress 100% hoti hai (saare lessons done + saare quizzes pass),
+        `Enrollment.completed_at` set hota hai aur ek unique `Certificate` code
+        (jaise `CC-1A2B3C4D`) automatically generate ho jaata hai!
+      - Koi bhi bina login kiye `/courses/certificates/verify/` par jaakar us
+        certificate code ko verify kar sakta hai.
+
+C) Trainer ka Workflow:
+   1. Trainer login karke `/courses/studio/` kholta hai.
+   2. Naya course create karta hai (Draft/Published, Category, Level, Competencies,
+      Mandatory flag).
+   3. Course ke andar Modules aur Lessons add karta hai.
+   4. Course ke liye Quiz banata hai (`Quiz Builder` se questions, choices, pass mark,
+      time limit, max attempts set karta hai).
+   5. Course publish hone ke baad learners enroll karte hain, aur Trainer
+      `/courses/studio/<slug>/learners/` aur `/analytics/` se sabki progress aur
+      CSV report dekh sakta hai.
+
+D) Admin ka Workflow:
+   1. Admin `/accounts/users/` par jaakar kisi bhi employee ko Learner se Trainer
+      ya Admin bana sakta hai.
+   2. `/announcements/` par organization-wide notices (Info / Important / Urgent)
+      daal sakta hai.
+   3. `/analytics/` par poori company ka performance dekh sakta hai aur `/admin/`
+      se har MongoDB collection ko directly manage kar sakta hai.
+
+================================================================================
+6. LEARNER LOGIN KE BAAD KYA-KYA KAR SAKTA HAI? (COMPLETE LEARNER GUIDE)
+================================================================================
+
+Jab koi user Learner ke roop me Sign In (/accounts/login/learner/) ya Sign Up
+(/accounts/register/ ya Continue with Google) karke andar aata hai, to uske
+paas left sidebar aur portal me ye saare features hote hain:
+
+1) DASHBOARD (/dashboard/)
+   - Time ke hisaab se greeting + current Points, Level (Starter -> Master),
+     aur 6 Badges ki progress.
+   - 4 Summary Cards: Enrolled courses, Completed courses, Certificates, aur
+     Average assessment score.
+   - Mandatory Training Alert: Agar koi compulsory course pending hai to turant
+     dikhata hai.
+   - Continue Learning: Jo courses chal rahe hain unka progress bar aur seedha
+     "Resume learning" button.
+   - Recommended Courses: Aapke liye naye suggested published courses.
+   - 14-Day Learning Activity Chart + Recent Quiz Attempts + Announcements.
+
+2) COURSE CATALOG (/courses/)
+   - Saare Published courses browse kar sakte hain (Draft courses hidden rehte hain).
+   - Search by keyword, Filter by Category / Difficulty Level (Beginner,
+     Intermediate, Advanced) / Mandatory courses, aur Sort (Newest, Popular,
+     Top Rated, Title A-Z).
+   - Har course card par enrolled count, average star rating, duration aur aapka
+     progress % dikhta hai.
+
+3) COURSE DETAIL, ENROLL & REVIEWS (/courses/<slug>/)
+   - Course overview, learning outcomes, poora syllabus (Modules -> Lessons),
+     linked quizzes, competencies aur dusre learners ke reviews dekh sakte hain.
+   - Ek click me "Enroll" karke course start kar sakte hain.
+   - Enrolled hone ke baad course ko 1-5 stars rating aur review likh sakte hain.
+
+4) MY LEARNING & LEARNING PLAYER (/courses/my-learning/ & /courses/<slug>/learn/)
+   - "My Learning" me apne In-Progress aur Completed courses alag-alag dekh
+     sakte hain.
+   - Learning Player me left side poora syllabus aur right side lesson content
+     (formatted text, embedded YouTube/Vimeo video, aur downloadable file
+     attachments) milta hai.
+   - System automatically yaad rakhta hai ki aapne last kaunsa lesson padha tha
+     (`last_lesson`), taaki wapas aane par wahin se resume ho.
+   - "Mark complete & continue" click karte hi lesson complete mark hota hai
+     (+10 points) aur progress % update hoti hai.
+
+5) TIMED ASSESSMENTS / QUIZZES (/assessments/ & /assessments/<id>/take/)
+   - "Assessments" page par Pending quizzes, Passed quizzes, Average score,
+     Pass rate, aur Score Trend Chart dikhta hai.
+   - Quiz start karne par server countdown timer chalata hai aur answered-question
+     tracker dikhata hai (time khatam hone par auto-submit hota hai).
+   - Answers hamesha server par check hote hain (cheating impossible).
+   - Submit ke baad result page par aapka score, Pass/Fail status, sahi/galat
+     answers aur trainer ki explanation dikhti hai.
+
+6) AUTOMATIC CERTIFICATES & VERIFICATION (/courses/certificates/)
+   - Jab aap kisi course ke SAARE lessons complete kar lete hain AUR SAARE
+     quizzes pass kar lete hain (100% progress), to system automatically aapke
+     naam par ek unique code wala Certificate (e.g. `CC-1A2B3C4D`) issue kar
+     deta hai.
+   - Certificate ko print ya PDF save kar sakte hain, aur koi bhi bina login ke
+     `/courses/certificates/verify/` par code daal kar verify kar sakta hai.
+
+7) COMPETENCY PROFILE (/courses/competencies/)
+   - Technical, Behavioural aur Functional areas ki skills (competencies) me
+     aapka live score aur Radar Chart dikhta hai.
+   - Har skill me aapki level (`Not started -> Awareness -> Developing ->
+     Proficient -> Expert`) linked courses ke progress ke hisaab se update hoti hai.
+
+8) KNOWLEDGE HUB (/knowledge/)
+   - Community forum jahan Learners khud bhi **Article, Quick Tip, Question, ya
+     Resource** post kar sakte hain (+15 points).
+   - Dusron ke posts padh sakte hain, Tag/Type/Search se filter kar sakte hain,
+     instant bina page reload ke Like kar sakte hain, aur Comments (+5 points)
+     likh sakte hain. Apne banaye hue post edit/delete bhi kar sakte hain.
+
+9) LEADERBOARD, ANNOUNCEMENTS & GLOBAL SEARCH
+   - Leaderboard (/leaderboard/): Top-3 podium aur poori company ya department-
+     wise apni live rank dekh sakte hain.
+   - Announcements (/announcements/): Admin/Trainers ke important notices aur
+     bell notification dot dekh sakte hain.
+   - Global Search (/search/ ya `/` press karke): Courses, Knowledge Hub posts,
+     aur colleagues ek saath search kar sakte hain.
+
+10) PROFILE & ACCOUNT SETTINGS (/accounts/profile/)
+   - Apna profile dekhna (courses, certificates, points, level, badges, posts)
+     aur dusre colleagues ka profile dekhna (`/accounts/people/<username>/`).
+   - Edit Profile (/accounts/profile/edit/): Name, email, department,
+     designation, bio update karna.
+   - Change Password (/accounts/profile/password/): Naya password set karna.
+
+Kya Learner NAHI Kar Sakta (Role Protection):
+- Learner naye courses/quizzes create ya edit nahi kar sakta (`/courses/studio/`
+  par 403 Access Denied milega).
+- Learner analytics/CSV export (`/analytics/`), announcements post karna, ya
+  user roles change (`/accounts/users/`) nahi kar sakta.
+
+================================================================================
+LOCAL SETUP NOTE:
+- Server URL (currently running): http://127.0.0.1:8080/
+- Auth Gateway (3-Layer): http://127.0.0.1:8080/accounts/login/
+- Demo Logins:
+  * Admin   : admin@capacityconnect.in (or admin) / admin123
+  * Trainer : 6 verified @capacityconnect.in trainers (1-click on /accounts/login/trainer/)
+  * Learner : aarav (or aarav@capacityconnect.org) / learner123
+================================================================================

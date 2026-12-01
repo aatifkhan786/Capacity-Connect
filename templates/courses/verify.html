@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Verify a certificate{% endblock %}
+{% block body %}
+<header class="public-nav">
+  <a href="{% url 'core:home' %}" class="brand">
+    <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+    <span><span class="brand-name">Capacity Connect</span><br><span class="brand-sub">Certificate verification</span></span>
+  </a>
+  <a href="{% if user.is_authenticated %}{% url 'core:dashboard' %}{% else %}{% url 'accounts:login' %}{% endif %}" class="btn btn-outline">{% if user.is_authenticated %}Dashboard{% else %}Sign in{% endif %}</a>
+</header>
+<div class="section" style="max-width:640px">
+  <div class="card">
+    <div class="center mb-2"><span class="stat-icon" style="margin:0 auto 1rem"><i data-lucide="badge-check"></i></span><h1>Verify a certificate</h1><p class="muted">Enter the certificate ID printed on the certificate (e.g. CC-1A2B3C4D).</p></div>
+    <form method="get" class="flex">
+      <input name="code" value="{{ code }}" class="input" placeholder="CC-XXXXXXXX" required style="text-transform:uppercase">
+      <button class="btn btn-primary"><i data-lucide="search"></i>Verify</button>
+    </form>
+    {% if searched %}
+      {% if cert %}
+        <div class="callout success mt-2"><i data-lucide="shield-check"></i><div><b>Valid certificate.</b><br>
+          Issued to <b>{{ cert.user.display_name }}</b> for <b>{{ cert.course.title }}</b> on {{ cert.issued_at|date:"d M Y" }}.<br>
+          <a href="{{ cert.get_absolute_url }}">View certificate →</a></div></div>
+      {% else %}
+        <div class="callout danger mt-2"><i data-lucide="shield-x"></i><div><b>No certificate found</b> with ID “{{ code }}”. Please check the code and try again.</div></div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

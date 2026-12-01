@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}Builder · {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' quiz.course.slug %}">{{ quiz.course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Assessment builder</div>
+<div class="page-head">
+  <div><h1>{{ quiz.title }}</h1><p>{{ questions|length }} question{{ questions|length|pluralize }} · pass mark {{ quiz.pass_mark }}% · {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} min{% else %}no time limit{% endif %}</p></div>
+  <a href="{{ quiz.get_absolute_url }}" class="btn btn-outline"><i data-lucide="eye"></i>Learner view</a>
+</div>
+
+<div class="tabs" data-tabs="builder">
+  <button class="tab active" data-target="tab-questions"><i data-lucide="list-checks"></i>Questions <span class="count">{{ questions|length }}</span></button>
+  <button class="tab" data-target="tab-settings"><i data-lucide="settings-2"></i>Settings</button>
+  <button class="tab" data-target="tab-results"><i data-lucide="bar-chart-3"></i>Results <span class="count">{{ attempts|length }}</span></button>
+</div>
+
+<div class="tab-panel active" id="tab-questions" data-tab-panel="builder">
+  <div class="layout-main">
+    <div>
+      {% for q in questions %}
+        <div class="q-card">
+          <div class="flex between" style="align-items:flex-start">
+            <div><span class="badge badge-primary">Q{{ forloop.counter }} · {{ q.points }} pt{{ q.points|pluralize }}</span><div class="mt-1" style="font-weight:600">{{ q.text|linebreaksbr }}</div></div>
+            <form method="post" action="{% url 'assessments:question_delete' q.pk %}" class="inline-form" data-confirm="Delete this question?">{% csrf_token %}<button class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i></button></form>
+          </div>
+          <ol type="A">{% for c in q.choices.all %}<li class="{% if c.is_correct %}correct{% endif %}">{{ c.text }}{% if c.is_correct %} ✓{% endif %}</li>{% endfor %}</ol>
+          {% if q.explanation %}<div class="explain"><i data-lucide="lightbulb"></i><div>{{ q.explanation }}</div></div>{% endif %}
+        </div>
+      {% empty %}
+        <div class="card empty"><div class="empty-icon"><i data-lucide="list-plus"></i></div><h3>No questions yet</h3><p>Use the form to add your first multiple-choice question.</p></div>
+      {% endfor %}
+    </div>
+    <form method="post" class="card sticky-card" novalidate>
+      {% csrf_token %}
+      <h3 class="flex"><i data-lucide="plus-circle" style="color:var(--primary-text)"></i>Add question</h3>
+      {% with form=question_form %}{% include "partials/form_fields.html" %}{% endwith %}
+      <button class="btn btn-primary btn-block mt-2"><i data-lucide="plus"></i>Add question</button>
+    </form>
+  </div>
+</div>
+
+<div class="tab-panel" id="tab-settings" data-tab-panel="builder">
+  <form method="post" class="card" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="save_settings" value="1">
+    {% with form=settings_form %}{% include "partials/form_fields.html" %}{% endwith %}
+    <div class="form-actions"><button class="btn btn-primary"><i data-lucide="save"></i>Save settings</button></div>
+  </form>
+  <form method="post" action="{% url 'assessments:delete' quiz.pk %}" class="card mt-2" data-confirm="Delete this assessment and all attempts?">
+    {% csrf_token %}
+    <div class="flex between flex-wrap"><div><b>Delete assessment</b><div class="muted small">All questions and learner attempts will be removed.</div></div><button class="btn btn-danger"><i data-lucide="trash-2"></i>Delete</button></div>
+  </form>
+</div>
+
+<div class="tab-panel" id="tab-results" data-tab-panel="builder">
+  <div class="card flush">
+    <div class="card-head"><h2>Recent attempts</h2>{% if pass_rate is not None %}<span class="badge badge-primary">Pass rate {{ pass_rate }}%</span>{% endif %}</div>
+    <div class="table-wrap mt-1"><table class="table">
+      <thead><tr><th>Learner</th><th>Date</th><th>Correct</th><th>Score</th><th></th></tr></thead>
+      <tbody>{% for a in attempts %}
+        <tr><td><div class="person"><span class="avatar sm" style="background:{{ a.user.avatar_color }}">{{ a.user.initials }}</span><span class="name">{{ a.user.display_name }}</span></div></td>
+          <td>{{ a.submitted_at|date:"d M Y, H:i" }}</td><td>{{ a.correct_count }}/{{ a.total_questions }}</td>
+          <td><span class="badge {% if a.passed %}badge-success{% else %}badge-danger{% endif %}">{{ a.score|floatformat:0 }}%</span></td>
+          <td class="text-right"><a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">View</a></td></tr>
+      {% empty %}<tr><td colspan="5" class="center muted">No attempts yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

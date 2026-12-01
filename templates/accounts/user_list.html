@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>User Management</h1><p>{{ page.paginator.count }} user{{ page.paginator.count|pluralize }} · assign roles and monitor participation.</p></div>
+  <a href="{% url 'admin:accounts_user_add' %}" class="btn btn-primary"><i data-lucide="user-plus"></i>Add user</a>
+</div>
+<form method="get" class="card mb-2"><div class="filters">
+  <input type="search" name="q" value="{{ q }}" class="input search-input" placeholder="Search name, username or email…">
+  <select name="role" class="input select" data-autosubmit><option value="">All roles</option>{% for v, l in roles %}<option value="{{ v }}" {% if v == role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="department" class="input select" data-autosubmit><option value="">All departments</option>{% for d in departments %}<option value="{{ d }}" {% if d == department %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+  <button class="btn btn-primary"><i data-lucide="search"></i></button>
+</div></form>
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>User</th><th>Department</th><th>Enrolled</th><th>Completed</th><th>Points</th><th>Role</th></tr></thead>
+    <tbody>{% for u in page %}
+      <tr>
+        <td><a href="{% url 'accounts:person' u.username %}" class="person"><span class="avatar sm" style="background:{{ u.avatar_color }}">{{ u.initials }}</span><div><div class="name">{{ u.display_name }}</div><div class="muted tiny">@{{ u.username }} · {{ u.email|default:"no email" }}</div></div></a></td>
+        <td class="muted">{{ u.department|default:"—" }}</td>
+        <td>{{ u.num_enrolled }}</td><td>{{ u.num_completed }}</td><td><b>{{ u.points }}</b></td>
+        <td>
+          {% if u == user %}<span class="badge badge-primary">{{ u.get_role_display }} (you)</span>
+          {% else %}
+          <form method="post" action="{% url 'accounts:set_role' u.pk %}" class="inline-form">{% csrf_token %}
+            <select name="role" class="input select" style="padding:.35rem 2rem .35rem .6rem;font-size:.82rem;width:auto" onchange="this.form.submit()">
+              {% for v, l in roles %}<option value="{{ v }}" {% if v == u.role %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="center muted">No users found.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% if page.has_other_pages %}
+  <div class="flex mt-2" style="justify-content:center">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ q }}&role={{ role }}&department={{ department }}" class="btn btn-outline btn-sm">Previous</a>{% endif %}
+    <span class="muted small">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}&q={{ q }}&role={{ role }}&department={{ department }}" class="btn btn-outline btn-sm">Next</a>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

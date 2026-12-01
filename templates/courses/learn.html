@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}{{ lesson.title }} · {{ course.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Lesson {{ position }} of {{ total }}</div>
+<div class="player">
+  <aside class="card player-nav">
+    <div class="head">
+      <div style="font-weight:700" class="mb-1">{{ course.title }}</div>
+      <div class="progress-row"><div class="progress {% if progress == 100 %}success{% endif %}"><span style="width:{{ progress }}%"></span></div>{{ progress }}%</div>
+    </div>
+    {% for m in modules %}
+      <div class="mod-title">{{ forloop.counter }}. {{ m.title }}</div>
+      {% for l in m.lesson_list %}
+        <a href="{% url 'courses:learn_lesson' course.slug l.pk %}" class="lesson-line {% if l.done %}done{% endif %} {% if l.pk == lesson.pk %}current{% endif %}">
+          <i data-lucide="{% if l.done %}check-circle-2{% elif l.pk == lesson.pk %}play-circle{% else %}circle{% endif %}" class="state"></i>
+          <span class="grow">{{ l.title }}</span><span class="dur">{{ l.duration_minutes }}m</span>
+        </a>
+      {% endfor %}
+    {% endfor %}
+    {% if quizzes %}
+      <div class="mod-title">Assessment</div>
+      {% for q in quizzes %}
+        <a href="{{ q.get_absolute_url }}" class="lesson-line {% if q.passed %}done{% endif %}">
+          <i data-lucide="{% if q.passed %}check-circle-2{% else %}clipboard-check{% endif %}" class="state"></i><span class="grow">{{ q.title }}</span>
+        </a>
+      {% endfor %}
+    {% endif %}
+  </aside>
+
+  <article class="card">
+    <div class="flex between flex-wrap mb-2">
+      <div>
+        <div class="muted tiny" style="font-weight:700;text-transform:uppercase;letter-spacing:.07em">Lesson {{ position }} · {{ lesson.duration_minutes }} min{% if lesson.video_url %} video &amp; guide{% else %} read{% endif %}</div>
+        <h1 class="mt-1 mb-0">{{ lesson.title }}</h1>
+      </div>
+      {% if is_done %}<span class="badge badge-success"><i data-lucide="check"></i>Completed</span>{% endif %}
+    </div>
+    {% if lesson.embed_url %}
+      <div class="video"><iframe src="{{ lesson.embed_url }}" title="{{ lesson.title }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="flex between flex-wrap muted tiny mb-2" style="margin-top:-.65rem">
+        <span><i data-lucide="video" style="width:13px;height:13px;vertical-align:-2px"></i> Video lesson player</span>
+        <a href="{{ lesson.video_url }}" target="_blank" rel="noopener">Open video on YouTube &rarr;</a>
+      </div>
+    {% elif lesson.video_url %}
+      <p><a href="{{ lesson.video_url }}" target="_blank" rel="noopener" class="btn btn-soft"><i data-lucide="video"></i>Watch video</a></p>
+    {% endif %}
+    <div class="prose">{{ lesson.content|markdown }}</div>
+    {% if lesson.attachment %}
+      <div class="callout mt-2"><i data-lucide="paperclip"></i><div><b>Lesson resource:</b> <a href="{{ lesson.attachment.url }}" download>Download attachment</a></div></div>
+    {% endif %}
+
+    <div class="player-foot">
+      {% if prev_lesson %}<a href="{% url 'courses:learn_lesson' course.slug prev_lesson.pk %}" class="btn btn-outline"><i data-lucide="arrow-left"></i>Previous</a>{% else %}<span></span>{% endif %}
+      {% if enrollment %}
+        <form method="post" action="{% url 'courses:complete_lesson' lesson.pk %}" class="inline-form">{% csrf_token %}
+          {% if next_lesson %}<input type="hidden" name="next" value="{{ next_lesson.pk }}">{% endif %}
+          {% if is_done %}
+            {% if next_lesson %}<a href="{% url 'courses:learn_lesson' course.slug next_lesson.pk %}" class="btn btn-primary">Next lesson<i data-lucide="arrow-right"></i></a>
+            {% elif quizzes %}<a href="{{ quizzes.0.get_absolute_url }}" class="btn btn-primary"><i data-lucide="clipboard-check"></i>Go to assessment</a>
+            {% else %}<a href="{{ course.get_absolute_url }}" class="btn btn-primary">Back to course</a>{% endif %}
+          {% else %}
+            <button class="btn btn-primary"><i data-lucide="check"></i>Mark complete{% if next_lesson %} &amp; continue{% endif %}</button>
+          {% endif %}
+        </form>
+      {% elif next_lesson %}
+        <a href="{% url 'courses:learn_lesson' course.slug next_lesson.pk %}" class="btn btn-primary">Next<i data-lucide="arrow-right"></i></a>
+      {% endif %}
+    </div>
+  </article>
+</div>
+{% endblock %}

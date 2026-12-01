@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Course Catalog{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Course Catalog</h1><p>{{ total_count }} course{{ total_count|pluralize }} to grow your capabilities.</p></div>
+  {% if user.is_trainer %}<a href="{% url 'courses:create' %}" class="btn btn-primary"><i data-lucide="plus"></i>New course</a>{% endif %}
+</div>
+
+<form method="get" class="card mb-2">
+  <div class="filters">
+    <input type="search" name="q" value="{{ q }}" class="input search-input" placeholder="Search by title or topic…">
+    <select name="level" class="input select" data-autosubmit>
+      <option value="">All levels</option>
+      {% for value, label in levels %}<option value="{{ value }}" {% if value == level %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="sort" class="input select" data-autosubmit>
+      <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest</option>
+      <option value="popular" {% if sort == "popular" %}selected{% endif %}>Most popular</option>
+      <option value="rating" {% if sort == "rating" %}selected{% endif %}>Top rated</option>
+      <option value="title" {% if sort == "title" %}selected{% endif %}>A → Z</option>
+    </select>
+    <label class="chip {% if mandatory %}active{% endif %}" style="cursor:pointer"><input type="checkbox" name="mandatory" value="1" {% if mandatory %}checked{% endif %} data-autosubmit hidden><i data-lucide="shield-check"></i>Mandatory</label>
+    <input type="hidden" name="category" value="{{ category }}">
+    <button class="btn btn-primary"><i data-lucide="search"></i>Search</button>
+  </div>
+  <div class="chips mt-2">
+    <a href="?q={{ q }}&level={{ level }}&sort={{ sort }}" class="chip {% if not category %}active{% endif %}">All</a>
+    {% for cat in categories %}
+      <a href="?category={{ cat.slug }}&q={{ q }}&level={{ level }}&sort={{ sort }}" class="chip {% if category == cat.slug %}active{% endif %}"><i data-lucide="{{ cat.icon }}"></i>{{ cat.name }}</a>
+    {% endfor %}
+  </div>
+</form>
+
+{% if courses %}
+  <div class="grid grid-auto">{% for course in courses %}{% include "partials/course_card.html" %}{% endfor %}</div>
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="pager" aria-label="Course pages">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline btn-sm" href="?page={{ page_obj.previous_page_number }}&category={{ category }}&q={{ q }}&level={{ level }}&sort={{ sort }}{% if mandatory %}&mandatory=1{% endif %}">&larr; Previous</a>
+      {% endif %}
+      <span class="muted small">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline btn-sm" href="?page={{ page_obj.next_page_number }}&category={{ category }}&q={{ q }}&level={{ level }}&sort={{ sort }}{% if mandatory %}&mandatory=1{% endif %}">Next &rarr;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="card empty"><div class="empty-icon"><i data-lucide="search-x"></i></div><h3>No courses match your filters</h3><p>Try a different keyword or category.</p><a href="{% url 'courses:catalog' %}" class="btn btn-outline">Clear filters</a></div>
+{% endif %}
+{% endblock %}

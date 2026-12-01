@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant{% endblock %}
+{% block content %}
+<div class="ai-page-wrap">
+  <div class="card dash-card ai-workspace" data-ai-advisor data-endpoint="{% url 'courses:competency_advisor' %}">
+    <div class="card-head ai-head">
+      <div class="ai-title-group">
+        <span class="stat-icon ai-badge-icon"><i data-lucide="bot"></i></span>
+        <div>
+          <h1 class="ai-main-title">AI Assistant</h1>
+          <div class="muted small">Ask about courses, skill gaps, assessments, or your next learning step</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="ai-clear" title="Clear chat">
+        <i data-lucide="rotate-ccw"></i>New chat
+      </button>
+    </div>
+
+    <div class="ai-prompts" aria-label="Suggested questions">
+      <button type="button" class="ai-prompt-chip" data-ai-sample="Based on my profile and role, which courses should I learn first?">Courses for my role</button>
+      <button type="button" class="ai-prompt-chip" data-ai-sample="Summarize my current learning progress, points, and weak areas.">My progress &amp; weak areas</button>
+      <button type="button" class="ai-prompt-chip" data-ai-sample="Which assessment or quiz should I practice next?">Next quiz to practice</button>
+      <button type="button" class="ai-prompt-chip" data-ai-sample="Give me a clear step-by-step learning plan based on my role and progress.">Step-by-step learning plan</button>
+    </div>
+
+    <div class="ai-messages" id="ai-messages" aria-live="polite" tabindex="0">
+      <div class="ai-msg bot" data-ai-welcome>
+        <div class="ai-bubble">
+          <p>Hi <b>{{ user.first_name|default:user.username }}</b>! How can I help you today? Tell me what you want to learn or improve, and I'll recommend the best courses, assessments, and next steps for you.</p>
+        </div>
+      </div>
+    </div>
+
+    <form class="ai-form" id="ai-form">
+      {% csrf_token %}
+      <input type="text" id="ai-input" class="input" maxlength="600" placeholder="Ask anything about courses, skills, or assessments…" autocomplete="off" {% if not ai_enabled %}disabled{% endif %}>
+      <button type="submit" class="btn btn-primary" id="ai-send" {% if not ai_enabled %}disabled{% endif %}>
+        <i data-lucide="send"></i>Ask AI
+      </button>
+    </form>
+    {% if not ai_enabled %}
+      <div class="muted tiny mt-1">Set <code>GEMINI_API_KEY</code> in <code>.env</code> to activate the AI Assistant.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const box = document.querySelector("[data-ai-advisor]");
+  if (!box) return;
+  const endpoint = box.dataset.endpoint;
+  const form = document.getElementById("ai-form");
+  const input = document.getElementById("ai-input");
+  const sendBtn = document.getElementById("ai-send");
+  const clearBtn = document.getElementById("ai-clear");
+  const list = document.getElementById("ai-messages");
+  const csrf = form.querySelector("input[name=csrfmiddlewaretoken]").value;
+  const welcomeHtml = list.querySelector("[data-ai-welcome]") ? list.querySelector("[data-ai-welcome]").outerHTML : "";
+  let chatHistory = [];
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function friendlyPathLabel(path) {
+    if (path.startsWith("/courses/certificates")) return "View Certificates";
+    if (path.startsWith("/courses/")) return "Open Course";
+    if (path.startsWith("/assessments/")) return "Open Assessment";
+    if (path.startsWith("/knowledge/")) return "Open Knowledge Hub";
+    if (path.startsWith("/dashboard/")) return "Open Dashboard";
+    return "Open Link";
+  }
+
+  function formatInline(raw) {
+    let html = escapeHtml(raw);
+
+    // Markdown links to internal portal paths: [Label](/path/)
+    html = html.replace(/\[([^\]]+)\]\((\/[a-zA-Z0-9_\/?&=%#.-]*)\)/g, (_, label, path) => {
+      const cleanLabel = label.trim().startsWith("/") ? friendlyPathLabel(path) : label.trim();
+      return `<a class="ai-link" href="${path}">${cleanLabel} <span aria-hidden="true">&rarr;</span></a>`;
+    });
+
+    // Fallback: auto-link bare internal paths if model writes /courses/... directly
+    html = html.replace(/(^|[\s(])(\/(?:courses|assessments|knowledge|dashboard)(?:\/[a-zA-Z0-9_\/?&=%#.-]*)?)/g, (m, lead, path) => {
+      return `${lead}<a class="ai-link" href="${path}">${friendlyPathLabel(path)} <span aria-hidden="true">&rarr;</span></a>`;
+    });
+
+    html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+    return html;
+  }
+
+  function formatReply(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let listTag = null;
+
+    function closeList() {
+      if (listTag) {
+        out.push(`</${listTag}>`);
+        listTag = null;
+      }
+    }
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeList();
+        continue;
+      }
+      const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+      if (headingMatch) {
+        closeList();
+        out.push(`<div class="ai-sec-title">${formatInline(headingMatch[1])}</div>`);
+        continue;
+      }
+      const ulMatch = line.match(/^[-*•]\s+(.+)$/);
+      if (ulMatch) {
+        if (listTag !== "ul") { closeList(); listTag = "ul"; out.push('<ul class="ai-list">'); }
+        out.push(`<li>${formatInline(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = line.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        if (listTag !== "ol") { closeList(); listTag = "ol"; out.push('<ol class="ai-list">'); }
+        out.push(`<li>${formatInline(olMatch[1])}</li>`);
+        continue;
+      }
+      closeList();
+      out.push(`<p>${formatInline(line)}</p>`);
+    }
+    closeList();
+    return out.join("") || `<p>${formatInline(text)}</p>`;
+  }
+
+  function scrollToBottom() {
+    requestAnimationFrame(() => {
+      list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+    });
+  }
+
+  function appendMsg(role, htmlText) {
+    const wrap = document.createElement("div");
+    wrap.className = "ai-msg " + role;
+    const bubble = document.createElement("div");
+    bubble.className = "ai-bubble";
+    bubble.innerHTML = htmlText;
+    wrap.appendChild(bubble);
+    list.appendChild(wrap);
+    scrollToBottom();
+    return wrap;
+  }
+
+  async function askQuestion(q) {
+    const text = q.trim();
+    if (!text) return;
+    appendMsg("user", `<p>${escapeHtml(text)}</p>`);
+    input.value = "";
+    input.disabled = true;
+    sendBtn.disabled = true;
+    const loading = appendMsg("bot", '<p class="muted">Thinking…</p>');
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ question: text, history: chatHistory.slice(-6) })
+      });
+      const data = await res.json();
+      loading.remove();
+      if (res.ok && data.reply) {
+        chatHistory.push({ role: "user", text });
+        chatHistory.push({ role: "model", text: data.reply });
+        appendMsg("bot", formatReply(data.reply));
+      } else {
+        appendMsg("bot", `<p class="bad">${escapeHtml(data.error || "Unable to respond right now.")}</p>`);
+      }
+    } catch (err) {
+      loading.remove();
+      appendMsg("bot", '<p class="bad">Network error while contacting AI Assistant.</p>');
+    } finally {
+      input.disabled = false;
+      sendBtn.disabled = false;
+      input.focus();
+      scrollToBottom();
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    askQuestion(input.value);
+  });
+  box.querySelectorAll("[data-ai-sample]").forEach((btn) =>
+    btn.addEventListener("click", () => askQuestion(btn.dataset.aiSample))
+  );
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      chatHistory = [];
+      list.innerHTML = welcomeHtml;
+      scrollToBottom();
+      input.focus();
+    });
+  }
+})();
+</script>
+{% endblock %}

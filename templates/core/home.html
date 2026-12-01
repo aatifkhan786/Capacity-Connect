@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% load static portal %}
+{% block title %}Digital Capacity Building Portal{% endblock %}
+{% block body %}
+<div class="home-shell">
+  <div class="home-aura" aria-hidden="true"></div>
+
+  <header class="home-nav-wrap">
+    <div class="home-nav">
+      <a href="{% url 'core:home' %}" class="brand">
+        <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+        <span class="brand-name">Capacity Connect</span>
+      </a>
+      <nav class="home-links" aria-label="Home navigation">
+        <a href="#workflow">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#testimonials">Testimonials</a>
+        <a href="{% url 'courses:verify' %}">Verify Certificate</a>
+      </nav>
+      <div class="flex">
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary home-btn-shine">
+          Get started <i data-lucide="arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero home-hero">
+    <div>
+      <span class="eyebrow home-enter" style="--d:0ms">
+        <span class="home-live-dot"></span>
+        Smart Education · Capacity Building
+      </span>
+      <h1 class="home-enter" style="--d:70ms">
+        Grow every skill your <span class="grad">organisation</span> needs.
+      </h1>
+      <p class="lead home-enter" style="--d:140ms">
+        Capacity Connect brings structured training, skill assessments, competency tracking, and peer knowledge sharing into one centralised portal for your entire workforce.
+      </p>
+
+      <div class="flex flex-wrap home-enter" style="--d:210ms;gap:.75rem">
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-lg home-btn-shine">
+          <i data-lucide="rocket"></i>Get started <i data-lucide="arrow-right"></i>
+        </a>
+        <a href="{% url 'courses:verify' %}" class="btn btn-outline btn-lg">
+          <i data-lucide="badge-check"></i>Verify certificate
+        </a>
+      </div>
+
+      <div class="hero-stats home-enter" style="--d:280ms">
+        <div class="home-stat-chip"><div class="v">{{ stats.courses }}</div><div class="l">Published courses</div></div>
+        <div class="home-stat-chip"><div class="v">{{ stats.learners }}</div><div class="l">Active members</div></div>
+        <div class="home-stat-chip"><div class="v">{{ stats.certificates }}</div><div class="l">Certificates issued</div></div>
+        <div class="home-stat-chip"><div class="v">{{ stats.posts }}</div><div class="l">Knowledge posts</div></div>
+      </div>
+    </div>
+
+    <div class="hero-visual home-enter" style="--d:160ms">
+      <div class="hero-card home-preview">
+        <div class="home-hero-img-wrap">
+          <img src="{% static 'img/hero-learning.jpg' %}" alt="Capacity Connect learning platform" class="home-hero-img">
+        </div>
+        <div class="flex between mb-1">
+          <div>
+            <div class="tiny muted" style="font-weight:700;letter-spacing:.05em;text-transform:uppercase">Portal Snapshot</div>
+            <h3 class="mb-0">Featured learning tracks</h3>
+          </div>
+          <span class="badge badge-success"><i data-lucide="trending-up"></i>100 courses</span>
+        </div>
+
+        {% for course in featured %}
+          <div class="course-row">
+            <img src="{{ course|cover_url }}" alt="{{ course.title }}" class="home-thumb-img">
+            <div class="grow">
+              <div style="font-weight:700;font-size:.92rem">{{ course.title }}</div>
+              {% cycle 72 45 90 as pct silent %}
+              <div class="progress-row mt-1"><div class="progress"><span style="width:{{ pct }}%"></span></div>{{ pct }}%</div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="muted">Featured courses will appear here.</p>
+        {% endfor %}
+      </div>
+
+      <div class="hero-float a">
+        <span class="stat-icon green" style="width:38px;height:38px"><i data-lucide="award"></i></span>
+        <div><b>Verified certificate</b><div class="muted tiny">Auto-issued on completion</div></div>
+      </div>
+      <div class="hero-float b">
+        <span class="stat-icon amber" style="width:38px;height:38px"><i data-lucide="zap"></i></span>
+        <div><b>Quiz score 92%</b><div class="muted tiny">Instant detailed feedback</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="workflow">
+    <div class="section-head">
+      <span class="eyebrow"><i data-lucide="route"></i>How it works</span>
+      <h2>From onboarding to mastery in 4 steps</h2>
+      <p class="muted">One seamless journey — replacing scattered slide decks, spreadsheets, and manual follow-ups.</p>
+    </div>
+    <div class="home-steps">
+      <article class="card home-step">
+        <span class="home-step-num">01</span>
+        <h3>Enroll in a track</h3>
+        <p>Pick courses matched to your department or role goals and study at your own pace.</p>
+      </article>
+      <article class="card home-step">
+        <span class="home-step-num">02</span>
+        <h3>Complete lessons</h3>
+        <p>Follow structured modules with rich guides, embedded video, and downloadable attachments.</p>
+      </article>
+      <article class="card home-step">
+        <span class="home-step-num">03</span>
+        <h3>Validate your skills</h3>
+        <p>Take timed assessments with clear pass criteria and immediate answer breakdowns.</p>
+      </article>
+      <article class="card home-step">
+        <span class="home-step-num">04</span>
+        <h3>Grow &amp; contribute</h3>
+        <p>Unlock verifiable credentials, raise your competency score, and share insights with peers.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="section-head">
+      <span class="eyebrow"><i data-lucide="layers"></i>What you get</span>
+      <h2>A complete capacity-building toolkit</h2>
+      <p class="muted">Everything teams need to author training, measure real skill growth, and keep knowledge flowing.</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="card feature"><span class="stat-icon"><i data-lucide="library"></i></span><h3>Course Studio</h3><p>Author modules, lessons, learning outcomes, and mandatory training directly in the browser.</p></div>
+      <div class="card feature"><span class="stat-icon amber"><i data-lucide="clipboard-check"></i></span><h3>Timed assessments</h3><p>Server-graded MCQs with countdown timers, attempt limits, and automated scoring.</p></div>
+      <div class="card feature"><span class="stat-icon green"><i data-lucide="line-chart"></i></span><h3>Analytics &amp; CSV export</h3><p>Track cohort completion rates, department participation, and quiz trends with one-click reports.</p></div>
+      <div class="card feature"><span class="stat-icon cyan"><i data-lucide="radar"></i></span><h3>Competency radar</h3><p>Visualise proficiency across technical, behavioural, and functional skill areas.</p></div>
+      <div class="card feature"><span class="stat-icon red"><i data-lucide="award"></i></span><h3>Public verification</h3><p>Every certificate carries a unique ID that anyone can verify online without logging in.</p></div>
+      <div class="card feature"><span class="stat-icon"><i data-lucide="lightbulb"></i></span><h3>Knowledge Hub &amp; badges</h3><p>Publish articles, tips, and Q&amp;As while earning points, levels, and leaderboard recognition.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="testimonials">
+    <div class="section-head">
+      <span class="eyebrow"><i data-lucide="message-square-quote"></i>Testimonials</span>
+      <h2>Trusted by learners and training leads</h2>
+      <p class="muted">See how teams use Capacity Connect to turn everyday training into measurable growth.</p>
+    </div>
+    <div class="grid grid-3">
+      <article class="card home-testimonial">
+        <div class="home-t-stars" aria-label="5 out of 5 stars">
+          <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+        </div>
+        <p class="home-t-quote">“I always know which mandatory courses are pending and where my skills stand. Earning my Data Analytics certificate took just one focused week.”</p>
+        <div class="home-t-author">
+          <span class="avatar sm" style="background:#2563eb">AP</span>
+          <div>
+            <div class="home-t-name">Aarav Patel</div>
+            <div class="muted tiny">Sales Executive · Sales &amp; Marketing</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card home-testimonial">
+        <div class="home-t-stars" aria-label="5 out of 5 stars">
+          <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+        </div>
+        <p class="home-t-quote">“Building a course with modules, video lessons, and a timed quiz used to take days of back-and-forth. Now our trainers publish in minutes.”</p>
+        <div class="home-t-author">
+          <span class="avatar sm" style="background:#0891b2">PS</span>
+          <div>
+            <div class="home-t-name">Priya Sharma</div>
+            <div class="muted tiny">Senior Corporate Trainer · L&amp;D</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card home-testimonial">
+        <div class="home-t-stars" aria-label="5 out of 5 stars">
+          <i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i>
+        </div>
+        <p class="home-t-quote">“Having department analytics, competency gaps, and instant CSV exports in one clean dashboard completely replaced our manual tracking sheets.”</p>
+        <div class="home-t-author">
+          <span class="avatar sm" style="background:#059669">KR</span>
+          <div>
+            <div class="home-t-name">Kavita Rao</div>
+            <div class="muted tiny">Head of Learning &amp; Development</div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="cta home-cta">
+      <h2>Ready to build capacity across your organisation?</h2>
+      <p>Start learning, teaching, or tracking progress across your teams today.</p>
+      <div class="flex flex-wrap" style="justify-content:center;gap:.8rem">
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-lg home-btn-shine">
+          <i data-lucide="rocket"></i>Get started <i data-lucide="arrow-right"></i>
+        </a>
+        <a href="{% url 'courses:verify' %}" class="btn btn-lg btn-outline">
+          <i data-lucide="badge-check"></i>Verify a certificate
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">© Capacity Connect · Digital Capacity Building &amp; Learning Management Portal · Built with Django &amp; MongoDB</footer>
+</div>
+{% endblock %}

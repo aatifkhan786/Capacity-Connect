@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}Trainer Dashboard{% endblock %}
+{% block content %}
+<div class="dash-stack">
+  <section class="banner dash-banner">
+    <div style="position:relative;z-index:1">
+      <div class="flex" style="gap:1rem;align-items:center;margin-bottom:.7rem">
+        <span class="avatar lg" style="background:{{ user.avatar_color }}">{{ user.initials }}</span>
+        <div>
+          <span class="badge badge-primary mb-1"><i data-lucide="pen-tool"></i>{% if user.is_portal_admin %}Portal Administrator{% else %}Trainer Workspace{% endif %}</span>
+          <h1 class="mb-0">Good {% if hour < 12 %}morning{% elif hour < 17 %}afternoon{% else %}evening{% endif %}, {{ user.display_name }}!</h1>
+          <div class="muted small" style="margin-top:.2rem">
+            {{ user.designation|default:user.get_role_display }}{% if user.department %} · {{ user.department }}{% endif %}{% if user.employee_id %} · {{ user.employee_id }}{% endif %}
+          </div>
+        </div>
+      </div>
+      <p class="mb-0 muted" style="max-width:62ch">
+        Create and manage courses, upload video lessons &amp; files, build assessments, monitor learner scores, and broadcast notifications.
+      </p>
+      <div class="flex flex-wrap mt-2" style="gap:.65rem">
+        <a href="{% url 'courses:create' %}" class="btn btn-primary"><i data-lucide="plus"></i>New Course</a>
+        <a href="{% url 'courses:studio' %}" class="btn btn-outline"><i data-lucide="layout-list"></i>Course Studio</a>
+        <a href="{% url 'core:analytics' %}" class="btn btn-outline"><i data-lucide="bar-chart-3"></i>Analytics</a>
+        <a href="{% url 'core:export' %}" class="btn btn-outline"><i data-lucide="download"></i>Export CSV</a>
+        <button type="button" class="btn btn-soft" data-notif-trigger><i data-lucide="bell"></i>Send Notification</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-4 dash-stats">
+    <div class="card stat">
+      <span class="stat-icon"><i data-lucide="book-open"></i></span>
+      <div>
+        <div class="stat-value">{{ trainer.courses }}</div>
+        <div class="stat-label">{% if user.is_portal_admin %}Total courses{% else %}Your courses{% endif %} ({{ trainer.published }} live · {{ trainer.drafts }} draft)</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <span class="stat-icon cyan"><i data-lucide="users"></i></span>
+      <div>
+        <div class="stat-value">{{ trainer.learners }}</div>
+        <div class="stat-label">Unique learners · {{ trainer.enrollments }} enrollments</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <span class="stat-icon green"><i data-lucide="check-circle-2"></i></span>
+      <div>
+        <div class="stat-value">{{ trainer.completion_rate }}%</div>
+        <div class="stat-label">Course completion rate</div>
+      </div>
+    </div>
+    <div class="card stat">
+      <span class="stat-icon amber"><i data-lucide="clipboard-check"></i></span>
+      <div>
+        <div class="stat-value">{% if trainer.pass_rate is not None %}{{ trainer.pass_rate }}%{% else %}—{% endif %}</div>
+        <div class="stat-label">Quiz pass rate · {{ trainer.quiz_count }} quiz{{ trainer.quiz_count|pluralize:"zes" }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card dash-card flush">
+    <div class="card-head">
+      <div>
+        <h2 class="mb-0"><i data-lucide="pen-tool"></i>{% if user.is_portal_admin %}All Courses{% else %}Your Courses{% endif %}</h2>
+        <div class="muted tiny">Manage modules, lessons (text, video &amp; files), Quiz Builder, and enrolled learner progress</div>
+      </div>
+      <div class="flex" style="gap:.5rem">
+        <a href="{% url 'courses:studio' %}" class="btn btn-outline btn-sm">Open Studio</a>
+        <a href="{% url 'courses:create' %}" class="btn btn-primary btn-sm"><i data-lucide="plus"></i>New Course</a>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Course</th>
+            <th>Status</th>
+            <th>Lessons</th>
+            <th>Learners</th>
+            <th>Completion</th>
+            <th class="text-right">Trainer Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for c in trainer.my_courses %}
+          <tr>
+            <td>
+              <div class="person">
+                <span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+                <div>
+                  <a href="{% url 'courses:manage' c.slug %}" class="name">{{ c.title }}</a>
+                  <div class="muted tiny">{{ c.category.name|default:"—" }} · {{ c.get_level_display }}{% if c.is_mandatory %} · Mandatory{% endif %}</div>
+                </div>
+              </div>
+            </td>
+            <td>{% if c.is_published %}<span class="badge badge-success">Published</span>{% else %}<span class="badge">Draft</span>{% endif %}</td>
+            <td>{{ c.num_lessons }}</td>
+            <td>{{ c.num_enrolled }}</td>
+            <td style="min-width:130px">
+              <div class="progress-row"><div class="progress success"><span style="width:{{ c.completion_rate }}%"></span></div>{{ c.completion_rate }}%</div>
+            </td>
+            <td class="text-right nowrap">
+              <a href="{% url 'courses:manage' c.slug %}" class="btn btn-soft btn-sm" title="Modules & Lessons"><i data-lucide="list-tree"></i>Content</a>
+              {% if c.primary_quiz %}
+                <a href="{% url 'assessments:builder' c.primary_quiz.pk %}" class="btn btn-outline btn-sm" title="Quiz Builder"><i data-lucide="clipboard-list"></i>Quiz</a>
+              {% else %}
+                <a href="{% url 'assessments:create' c.slug %}" class="btn btn-outline btn-sm" title="Create Quiz"><i data-lucide="plus"></i>Quiz</a>
+              {% endif %}
+              <a href="{% url 'courses:learners' c.slug %}" class="btn btn-outline btn-sm" title="Enrolled Learners & Progress"><i data-lucide="users"></i>Learners</a>
+              <a href="{% url 'courses:edit' c.slug %}" class="btn btn-ghost btn-sm" title="Edit Course"><i data-lucide="pencil"></i></a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6">
+              <div class="empty">
+                <div class="empty-icon"><i data-lucide="pen-tool"></i></div>
+                <h3>No courses created yet</h3>
+                <p>Build your first course with modules, video lessons, and an assessment.</p>
+                <a href="{% url 'courses:create' %}" class="btn btn-primary"><i data-lucide="plus"></i>Create First Course</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card dash-card flush">
+      <div class="card-head">
+        <h2><i data-lucide="clipboard-check"></i>Latest Learner Quiz Results</h2>
+        <a href="{% url 'core:analytics' %}" class="small">Analytics &rarr;</a>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Learner</th><th>Assessment</th><th>Score</th><th></th></tr></thead>
+          <tbody>
+          {% for a in trainer.recent_attempts %}
+            <tr>
+              <td>
+                <div class="person">
+                  <span class="avatar sm" style="background:{{ a.user.avatar_color }}">{{ a.user.initials }}</span>
+                  <div>
+                    <b class="small">{{ a.user.display_name }}</b>
+                    <div class="muted tiny">{{ a.submitted_at|timesince }} ago</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="small"><b>{{ a.quiz.title }}</b></div>
+              </td>
+              <td>
+                <span class="badge {% if a.passed %}badge-success{% else %}badge-danger{% endif %}">{{ a.score|floatformat:0 }}%</span>
+              </td>
+              <td class="text-right">
+                <a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">Review</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted center" style="padding:1.5rem">No learner attempts on your assessments yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card dash-card">
+      <div class="card-head">
+        <h2><i data-lucide="bell"></i>Your Sent Notifications</h2>
+        <button type="button" class="btn btn-soft btn-sm" data-notif-trigger><i data-lucide="send"></i>Broadcast</button>
+      </div>
+      {% for a in trainer.recent_announcements %}
+        <div class="course-row">
+          <div class="grow">
+            <div class="flex" style="gap:.45rem">
+              <b>{{ a.title }}</b>
+              <span class="badge {% if a.priority == 'urgent' %}badge-danger{% elif a.priority == 'important' %}badge-warning{% else %}badge-primary{% endif %}">{{ a.get_priority_display }}</span>
+            </div>
+            <div class="muted tiny mt-1">{{ a.body|truncatechars:95 }} · {{ a.created_at|date:"d M, H:i" }}</div>
+          </div>
+          <form method="post" action="{% url 'core:announcement_delete' a.pk %}" class="inline-form" data-confirm="Remove this notification?">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm" title="Delete"><i data-lucide="trash-2"></i></button>
+          </form>
+        </div>
+      {% empty %}
+        <p class="muted small mb-2">You haven't broadcast any notifications yet. Use the button above to notify all learners.</p>
+      {% endfor %}
+      <div class="mt-2" style="padding-top:.85rem;border-top:1px solid var(--border);display:flex;gap:.55rem;flex-wrap:wrap">
+        <a href="{% url 'core:export' %}" class="btn btn-outline btn-sm"><i data-lucide="download"></i>Export Learner CSV</a>
+        <a href="{% url 'core:analytics' %}" class="btn btn-outline btn-sm"><i data-lucide="bar-chart-3"></i>Full Analytics</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

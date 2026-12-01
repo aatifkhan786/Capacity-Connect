@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' course.slug %}">{{ course.title }}</a></div>
+<div class="page-head"><h1>{{ title }}</h1></div>
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  {% include "partials/form_fields.html" %}
+  <div class="form-actions"><a href="{% url 'courses:manage' course.slug %}" class="btn btn-ghost">Cancel</a><button class="btn btn-primary"><i data-lucide="save"></i>Save</button></div>
+</form>
+{% endblock %}

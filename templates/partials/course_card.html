@@ -1,0 +1,28 @@
+{% load portal %}<a href="{{ course.get_absolute_url }}" class="course-card" style="--c:{{ course.color }}">
+  <span class="course-go" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+  <div class="cover" style="--c:{{ course.color }}">
+    <img src="{{ course|cover_url }}" alt="{{ course.category.name|default:course.title }}" class="cover-img" loading="lazy">
+    <span class="cover-vid-pill"><i data-lucide="play-circle"></i>Video</span>
+    <div class="cover-tags">
+      <span class="badge">{{ course.category.name|default:"General" }}</span>
+      {% if course.is_mandatory %}<span class="badge"><i data-lucide="shield-check"></i>Mandatory</span>{% endif %}
+      {% if not course.is_published %}<span class="badge">Draft</span>{% endif %}
+    </div>
+  </div>
+  <div class="course-body">
+    <h3>{{ course.title }}</h3>
+    <p>{{ course.summary }}</p>
+    {% if course.my_enrollment %}
+      <div class="progress-row">
+        <div class="progress {% if course.my_enrollment.is_completed %}success{% endif %}"><span style="width:{{ course.my_progress }}%"></span></div>
+        {% if course.my_enrollment.is_completed %}<span class="good">Completed</span>{% else %}{{ course.my_progress }}%{% endif %}
+      </div>
+    {% endif %}
+    <div class="course-meta">
+      <span><i data-lucide="signal"></i>{{ course.get_level_display }}</span>
+      <span><i data-lucide="clock"></i>{{ course.duration_hours }}h</span>
+      <span><i data-lucide="users"></i>{{ course.num_enrolled }}</span>
+      {% if course.rating %}<span class="rating" title="{{ course.rating }} / 5">★ <b style="color:var(--text)">{{ course.rating }}</b></span>{% endif %}
+    </div>
+  </div>
+</a>

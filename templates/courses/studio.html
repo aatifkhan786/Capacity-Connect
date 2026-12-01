@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Course Studio{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Course Studio</h1><p>{% if user.is_portal_admin %}All courses on the portal{% else %}Courses you teach{% endif %} — build content, assessments and track learners.</p></div>
+  <a href="{% url 'courses:create' %}" class="btn btn-primary"><i data-lucide="plus"></i>Create course</a>
+</div>
+<div class="card flush">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Course</th><th>Status</th><th>Lessons</th><th>Learners</th><th>Completion</th><th>Rating</th><th></th></tr></thead>
+      <tbody>
+      {% for c in courses %}
+        <tr>
+          <td><div class="person"><span class="thumb sm" style="--c:{{ c.color }}"><i data-lucide="{{ c.icon }}"></i></span>
+            <div><a href="{% url 'courses:manage' c.slug %}" class="name">{{ c.title }}</a><div class="muted tiny">{{ c.category.name|default:"—" }} · {{ c.get_level_display }}{% if c.is_mandatory %} · Mandatory{% endif %}</div></div></div></td>
+          <td>{% if c.is_published %}<span class="badge badge-success">Published</span>{% else %}<span class="badge">Draft</span>{% endif %}</td>
+          <td>{{ c.num_lessons }}</td>
+          <td>{{ c.num_enrolled }}</td>
+          <td style="min-width:140px"><div class="progress-row"><div class="progress success"><span style="width:{{ c.completion_rate }}%"></span></div>{{ c.completion_rate }}%</div></td>
+          <td>{% if c.rating %}<span class="rating">★</span> {{ c.rating }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-right nowrap">
+            <a href="{% url 'courses:manage' c.slug %}" class="btn btn-soft btn-sm"><i data-lucide="layout-list"></i>Manage</a>
+            <a href="{% url 'courses:learners' c.slug %}" class="btn btn-outline btn-sm" title="Enrolled Learners"><i data-lucide="users"></i>Learners</a>
+            <a href="{% url 'courses:edit' c.slug %}" class="btn btn-ghost btn-sm" title="Edit Course"><i data-lucide="pencil"></i></a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="empty"><div class="empty-icon"><i data-lucide="pen-tool"></i></div><h3>No courses yet</h3><p>Create your first course to start training your organisation.</p><a href="{% url 'courses:create' %}" class="btn btn-primary">Create course</a></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

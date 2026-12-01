@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Capacity Connect{% endblock %}
+{% block body %}
+<div id="floo-portal" class="floo-signin">
+  {% include "accounts/_portal_bg.html" %}
+
+  <header class="floo-top">
+    <a href="{% url 'core:home' %}" class="brand">
+      <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+      <span><span class="brand-name">Capacity Connect</span><br><span class="brand-sub">Learning Portal</span></span>
+    </a>
+    <div class="floo-join">
+      <span>Choose your portal</span>
+      <a href="{% url 'core:home' %}"><i data-lucide="arrow-left"></i>Back to Home</a>
+    </div>
+  </header>
+
+  <main class="floo-stage">
+    <div class="floo-col gateway-wrap floo-rise">
+      <div class="floo-gateway-grid">
+        <!-- 1. Learner Column -->
+        <section class="floo-gateway-col floo-rise" style="--d:40ms">
+          <span class="floo-portal-tag">Employees · Learner</span>
+          <h2>For <em>Learners</em></h2>
+          <p>Learn by department &amp; designation, take timed assessments, track competencies and earn certificates.</p>
+          <div class="floo-gateway-cta">
+            <a href="{% url 'accounts:learner_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="floo-primary">
+              Login <i data-lucide="arrow-right"></i>
+            </a>
+            <div class="floo-gateway-foot">
+              <span>Don't have an account?</span>
+              <a href="{% url 'accounts:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign up.</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Trainer Column -->
+        <section class="floo-gateway-col floo-rise" style="--d:110ms">
+          <span class="floo-portal-tag">Verified Faculty · Trainer</span>
+          <h2>For <em>Trainers</em></h2>
+          <p>For pre-verified company trainers (<code>@capacityconnect.in</code>) already confirmed by your Administrator.</p>
+          <div class="floo-gateway-cta">
+            <a href="{% url 'accounts:trainer_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="floo-primary">
+              Login <i data-lucide="arrow-right"></i>
+            </a>
+            <div class="floo-gateway-foot">
+            <span>{{ trainer_count }} verified <code>@capacityconnect.in</code></span>
+            <span>1-click dashboard access</span>
+          </div>
+        </section>
+
+        <!-- 3. Administrator Column -->
+        <section class="floo-gateway-col floo-rise" style="--d:180ms">
+          <span class="floo-portal-tag">Governance · Admin</span>
+          <h2>For <em>Administrators</em></h2>
+          <p>For database-registered company administrators managing user roles, courses and analytics.</p>
+          <div class="floo-gateway-cta">
+            <a href="{% url 'accounts:admin_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="floo-primary">
+              Login <i data-lucide="arrow-right"></i>
+            </a>
+            <div class="floo-gateway-foot">
+              <span>Company email &amp; password</span>
+              <span>Authorized access only</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="floo-foot">
+    <span>Capacity Connect · Smart Education &amp; Digital Capacity Building</span>
+    <nav>
+      <a href="{% url 'core:home' %}">Home</a>
+      <a href="{% url 'courses:verify' %}">Verify Certificate</a>
+    </nav>
+  </footer>
+</div>
+{% endblock %}

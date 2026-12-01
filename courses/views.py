@@ -1,6 +1,4 @@
 import json
-import urllib.error
-import urllib.request
 from collections import defaultdict
 
 from django.conf import settings
@@ -16,6 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import can_manage_course, trainer_required
 from accounts.models import User
 from assessments.models import Attempt, Quiz
+from core.ai import generate_gemini_reply
 from core.services import level_for, points_for
 from knowledge.models import Comment, Post
 
@@ -514,53 +513,49 @@ def competency_ai_advisor(request):
 
     contents.append({"role": "user", "parts": [{"text": question}]})
 
-    body = json.dumps({
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
-    }).encode("utf-8")
+    reply, error = generate_gemini_reply(contents, system_instruction=system_prompt, temperature=0.2, max_output_tokens=2048)
+    if reply:
+        return JsonResponse({"reply": reply})
+    return JsonResponse({"error": error}, status=502)
 
-    configured_model = (settings.GEMINI_MODEL or "gemini-3.1-flash-lite").strip()
-    candidate_models = []
-    for m in (
-        configured_model,
-        "gemini-3.1-flash-lite",
-        "gemini-flash-lite-latest",
-        "gemini-3-flash-preview",
-        "gemma-4-26b-a4b-it",
-    ):
-        if m and m not in candidate_models:
-            candidate_models.append(m)
 
-    last_error = "Could not reach Gemini AI right now. Please try again."
-    for model in candidate_models:
-        api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        req = urllib.request.Request(
-            api_url,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": settings.GEMINI_API_KEY,
-            },
-            method="POST",
+@trainer_required
+@require_POST
+def course_ai_outline(request, slug):
+    """Gemini AI helper for Trainers: draft a course module/lesson outline or lesson notes."""
+    course = _managed_course(request, slug)
+    try:
+        payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+    except json.JSONDecodeError:
+        payload = {}
+    mode = (payload.get("mode") or "outline").strip()
+    topic = (payload.get("topic") or "").strip()
+
+    if mode == "lesson":
+        lesson_title = topic or "Lesson Overview"
+        prompt = (
+            f"Course: {course.title} ({course.get_level_display()}, {course.category.name if course.category else 'General'})\n"
+            f"Course summary: {course.summary}\n"
+            f"Write concise, practical Markdown lesson notes for lesson titled: '{lesson_title}'.\n"
+            f"Use `## Heading`, bullet lists `- ...`, `**bold**` key terms, inline `code` if technical, and end with `> Key takeaway: ...`."
         )
-        try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            candidates = data.get("candidates") or []
-            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
-            reply = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-            if reply:
-                return JsonResponse({"reply": reply})
-            last_error = "AI advisor could not generate a response. Please rephrase your question."
-        except urllib.error.HTTPError as exc:
-            if exc.code in (400, 401, 403):
-                return JsonResponse({"error": f"Gemini API error ({exc.code}). Please check API configuration."}, status=502)
-            last_error = f"Gemini API error ({exc.code}). Please try again."
-        except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError):
-            last_error = "Could not reach Gemini AI right now. Please try again."
+    else:
+        focus = f"\nFocus area: {topic}" if topic else ""
+        prompt = (
+            f"Course: {course.title} ({course.get_level_display()}, {course.duration_hours}h, {course.category.name if course.category else 'General'})\n"
+            f"Summary: {course.summary}{focus}\n\n"
+            f"Suggest a practical 3-module course outline with 2-3 lessons per module, estimated minutes per lesson, and one-line objective per lesson."
+        )
 
-    return JsonResponse({"error": last_error}, status=502)
+    reply, error = generate_gemini_reply(
+        prompt,
+        system_instruction="You are an expert corporate instructional designer creating crisp, practical training curricula.",
+        temperature=0.35,
+        max_output_tokens=1400,
+    )
+    if reply:
+        return JsonResponse({"draft": reply})
+    return JsonResponse({"error": error}, status=502)
 
 
 # ---------------------------------------------------------------- trainers

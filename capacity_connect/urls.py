@@ -5,7 +5,10 @@ from django.urls import include, path, register_converter
 
 from .converters import ObjectIdConverter
 
-register_converter(ObjectIdConverter, "oid")
+try:
+    register_converter(ObjectIdConverter, "oid")
+except ValueError:
+    pass
 
 admin.site.site_header = "Capacity Connect Administration"
 admin.site.site_title = "Capacity Connect"

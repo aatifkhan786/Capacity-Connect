@@ -32,7 +32,11 @@
     </div>
     <form method="post" class="card sticky-card" novalidate>
       {% csrf_token %}
-      <h3 class="flex"><i data-lucide="plus-circle" style="color:var(--primary-text)"></i>Add question</h3>
+      <div class="flex between mb-1">
+        <h3 class="flex mb-0"><i data-lucide="plus-circle" style="color:var(--primary-text)"></i>Add question</h3>
+        <button type="button" class="btn btn-soft btn-sm" id="ai-mcq-btn" data-endpoint="{% url 'assessments:ai_question' quiz.pk %}"><i data-lucide="sparkles"></i>Draft MCQ</button>
+      </div>
+      <div id="ai-mcq-status" class="tiny muted mb-1" style="display:none"></div>
       {% with form=question_form %}{% include "partials/form_fields.html" %}{% endwith %}
       <button class="btn btn-primary btn-block mt-2"><i data-lucide="plus"></i>Add question</button>
     </form>
@@ -66,4 +70,35 @@
     </table></div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const btn = document.getElementById("ai-mcq-btn");
+  if (!btn) return;
+  const status = document.getElementById("ai-mcq-status");
+  btn.addEventListener("click", async () => {
+    const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
+    btn.disabled = true; status.style.display = "block"; status.textContent = "Drafting MCQ question with Gemini AI…";
+    try {
+      const res = await fetch(btn.dataset.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({})
+      });
+      const d = await res.json();
+      if (res.ok && d.text) {
+        ["text", "choice_1", "choice_2", "choice_3", "choice_4", "correct", "explanation"].forEach((k) => {
+          const el = document.getElementById("id_" + k);
+          if (el && d[k] !== undefined) el.value = d[k];
+        });
+        status.textContent = "Draft populated below — review and click Add question to save.";
+      } else {
+        status.textContent = d.error || "Unable to draft question right now.";
+      }
+    } catch (e) { status.textContent = "Network error while contacting Gemini AI."; }
+    finally { btn.disabled = false; }
+  });
+})();
+</script>
 {% endblock %}

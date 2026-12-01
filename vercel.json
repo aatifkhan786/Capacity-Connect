@@ -1,0 +1,21 @@
+{
+  "builds": [
+    {
+      "src": "capacity_connect/wsgi.py",
+      "use": "@vercel/python",
+      "config": {
+        "maxLambdaSize": "50mb"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/static/(.*)",
+      "dest": "capacity_connect/wsgi.py"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "capacity_connect/wsgi.py"
+    }
+  ]
+}

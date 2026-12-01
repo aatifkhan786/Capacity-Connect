@@ -63,7 +63,43 @@
         </a>
       {% empty %}<p class="muted small">No assessment yet. Learners need to pass all assessments to complete the course.</p>{% endfor %}
     </div>
+
+    <div class="card" id="ai-outline-card" data-endpoint="{% url 'courses:ai_outline' course.slug %}">
+      <div class="card-head"><h3><i data-lucide="sparkles"></i>AI Outline Assistant</h3><span class="badge badge-primary">Gemini</span></div>
+      <p class="muted tiny mb-1">Draft a structured module &amp; lesson outline for this course before adding modules.</p>
+      <div class="flex" style="gap:.45rem">
+        <input type="text" id="ai-outline-topic" class="input" placeholder="Optional topic focus…">
+        <button type="button" class="btn btn-soft btn-sm" id="ai-outline-btn"><i data-lucide="bot"></i>Generate</button>
+      </div>
+      <pre id="ai-outline-out" class="mt-2 tiny" style="display:none;white-space:pre-wrap;background:#f8fbff;border:1px solid #dbeafe;border-radius:10px;padding:.75rem;max-height:260px;overflow:auto"></pre>
+    </div>
+
     <div class="callout"><i data-lucide="info"></i><div class="small">Lesson content supports simple formatting: <code>## Heading</code>, <code>- bullet</code>, <code>**bold**</code>, <code>`code`</code>, <code>&gt; tip</code> and YouTube/Vimeo links for video.</div></div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const card = document.getElementById("ai-outline-card");
+  if (!card) return;
+  const btn = document.getElementById("ai-outline-btn");
+  const topic = document.getElementById("ai-outline-topic");
+  const out = document.getElementById("ai-outline-out");
+  const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; out.style.display = "block"; out.textContent = "Generating course outline…";
+    try {
+      const res = await fetch(card.dataset.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ mode: "outline", topic: topic.value })
+      });
+      const data = await res.json();
+      out.textContent = res.ok && data.draft ? data.draft : (data.error || "Unable to generate outline.");
+    } catch (e) { out.textContent = "Network error while contacting Gemini AI."; }
+    finally { btn.disabled = false; }
+  });
+})();
+</script>
 {% endblock %}

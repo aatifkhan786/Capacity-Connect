@@ -1,14 +1,18 @@
+import json
 import random
+import re
 from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import can_manage_course, trainer_required
+from core.ai import generate_gemini_reply
 from courses.models import Course, Enrollment
 from courses.services import check_course_completion
 
@@ -267,3 +271,60 @@ def quiz_delete(request, pk):
     quiz.delete()
     messages.success(request, "Assessment deleted.")
     return redirect("courses:manage", slug=slug)
+
+
+@trainer_required
+@require_POST
+def quiz_ai_question(request, pk):
+    """Draft a multiple-choice quiz question via Gemini AI for Trainer review."""
+    quiz = _managed_quiz(request, pk)
+    try:
+        payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+    except json.JSONDecodeError:
+        payload = {}
+    topic = (payload.get("topic") or "").strip()
+    existing = list(quiz.questions.values_list("text", flat=True)[:10])
+
+    prompt = (
+        f"Course: {quiz.course.title} ({quiz.course.get_level_display()})\n"
+        f"Assessment: {quiz.title}\n"
+        f"Summary: {quiz.course.summary}\n"
+        + (f"Requested topic: {topic}\n" if topic else "")
+        + (f"Avoid repeating existing questions: {existing}\n" if existing else "")
+        + '\nReturn ONLY valid JSON (no markdown fences) matching:\n'
+        '{"text":"Question stem?","choice_1":"Option A","choice_2":"Option B","choice_3":"Option C","choice_4":"Option D","correct":"1","explanation":"Why this option is right."}\n'
+        '"correct" MUST be one of "1", "2", "3", or "4".'
+    )
+    reply, error = generate_gemini_reply(
+        prompt,
+        system_instruction="You write clear, accurate corporate training multiple-choice questions and return strict JSON.",
+        temperature=0.35,
+        max_output_tokens=600,
+    )
+    if not reply:
+        return JsonResponse({"error": error}, status=502)
+
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip(), flags=re.IGNORECASE).strip()
+    try:
+        draft = json.loads(cleaned)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if not match:
+            return JsonResponse({"error": "AI returned an unreadable draft. Please try again."}, status=502)
+        try:
+            draft = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "AI returned an invalid JSON draft. Please try again."}, status=502)
+
+    correct = str(draft.get("correct") or "1")
+    if correct not in {"1", "2", "3", "4"}:
+        correct = "1"
+    return JsonResponse({
+        "text": str(draft.get("text") or "").strip(),
+        "choice_1": str(draft.get("choice_1") or "").strip(),
+        "choice_2": str(draft.get("choice_2") or "").strip(),
+        "choice_3": str(draft.get("choice_3") or "").strip(),
+        "choice_4": str(draft.get("choice_4") or "").strip(),
+        "correct": correct,
+        "explanation": str(draft.get("explanation") or "").strip(),
+    })

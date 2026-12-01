@@ -8,34 +8,31 @@ Set MONGODB_URI / MONGODB_NAME environment variables to point at another server
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
-
-def _load_dotenv(env_path):
-    """Load key=value pairs from .env if present without overriding existing env vars."""
-    if not env_path.is_file():
-        return
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key:
-            os.environ.setdefault(key, value)
-
-
-_load_dotenv(BASE_DIR / ".env")
-
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-capacity-connect-dev-key-change-me-in-production-0x9f3a",
+SECRET_KEY = (
+    os.environ.get("SECRET_KEY")
+    or os.environ.get("DJANGO_SECRET_KEY")
+    or "django-insecure-capacity-connect-dev-key-change-me-in-production-0x9f3a"
 )
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
-# e.g. "https://capacity-connect.onrender.com" — required for logins/forms over HTTPS in production
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+DEBUG = os.environ.get("DEBUG", "False") == "True" or os.environ.get("DJANGO_DEBUG") == "1"
+
+_extra_hosts = [
+    h.strip()
+    for h in (os.environ.get("ALLOWED_HOSTS") or os.environ.get("DJANGO_ALLOWED_HOSTS") or "").split(",")
+    if h.strip()
+]
+ALLOWED_HOSTS = list(dict.fromkeys([".vercel.app", "localhost", "127.0.0.1", *_extra_hosts]))
+
+_extra_origins = [
+    o.strip()
+    for o in (os.environ.get("CSRF_TRUSTED_ORIGINS") or os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS") or "").split(",")
+    if o.strip()
+]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(["https://*.vercel.app", *_extra_origins]))
 
 INSTALLED_APPS = [
     "capacity_connect.apps.MongoAdminConfig",
@@ -123,7 +120,7 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if DEBUG
-        else "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        else "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
 MEDIA_URL = "media/"

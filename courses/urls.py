@@ -16,6 +16,7 @@ urlpatterns = [
     path("studio/", views.studio, name="studio"),
     path("studio/new/", views.course_create, name="create"),
     path("studio/<slug:slug>/", views.course_manage, name="manage"),
+    path("studio/<slug:slug>/ai-outline/", views.course_ai_outline, name="ai_outline"),
     path("studio/<slug:slug>/edit/", views.course_edit, name="edit"),
     path("studio/<slug:slug>/delete/", views.course_delete, name="delete"),
     path("studio/<slug:slug>/learners/", views.course_learners, name="learners"),

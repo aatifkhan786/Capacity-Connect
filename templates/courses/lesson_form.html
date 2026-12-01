@@ -5,8 +5,37 @@
 <div class="page-head"><div><h1>{% if lesson %}Edit lesson{% else %}Add a lesson{% endif %}</h1><p>Module: {{ module.title }}</p></div></div>
 <form method="post" enctype="multipart/form-data" class="card" novalidate>
   {% csrf_token %}
+  <div class="flex between flex-wrap mb-2" style="padding:.65rem .85rem;border-radius:10px;background:#f8fbff;border:1px solid #dbeafe">
+    <span class="small"><b>AI Lesson Helper:</b> Generate Markdown lesson notes from the title above.</span>
+    <button type="button" class="btn btn-soft btn-sm" id="ai-lesson-btn" data-endpoint="{% url 'courses:ai_outline' course.slug %}"><i data-lucide="sparkles"></i>Draft Content with AI</button>
+  </div>
   {% include "partials/form_fields.html" %}
   <div class="callout mt-2"><i data-lucide="info"></i><div class="small">Formatting: <code>## Heading</code> · <code>- bullet</code> · <code>1. numbered</code> · <code>**bold**</code> · <code>`code`</code> · <code>&gt; key takeaway</code> · <code>[link](https://…)</code></div></div>
   <div class="form-actions"><a href="{% url 'courses:manage' course.slug %}" class="btn btn-ghost">Cancel</a><button class="btn btn-primary"><i data-lucide="save"></i>Save lesson</button></div>
 </form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const btn = document.getElementById("ai-lesson-btn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const titleEl = document.getElementById("id_title");
+    const contentEl = document.getElementById("id_content");
+    const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
+    btn.disabled = true; const prev = btn.textContent; btn.textContent = "Drafting…";
+    try {
+      const res = await fetch(btn.dataset.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ mode: "lesson", topic: titleEl ? titleEl.value : "" })
+      });
+      const data = await res.json();
+      if (res.ok && data.draft && contentEl) contentEl.value = data.draft;
+      else alert(data.error || "Could not draft lesson content.");
+    } catch (e) { alert("Network error while contacting Gemini AI."); }
+    finally { btn.disabled = false; btn.textContent = prev; }
+  });
+})();
+</script>
 {% endblock %}

@@ -11,6 +11,7 @@ urlpatterns = [
     path("attempts/<oid:pk>/", views.attempt_result, name="result"),
     path("new/<slug:slug>/", views.quiz_create, name="create"),
     path("<oid:pk>/builder/", views.quiz_builder, name="builder"),
+    path("<oid:pk>/ai-question/", views.quiz_ai_question, name="ai_question"),
     path("<oid:pk>/delete/", views.quiz_delete, name="delete"),
     path("questions/<oid:pk>/delete/", views.question_delete, name="question_delete"),
 ]

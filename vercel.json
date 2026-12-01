@@ -5,18 +5,11 @@
       "use": "@vercel/python",
       "config": {
         "maxLambdaSize": "50mb",
-        "includeFiles": "static/**"
+        "includeFiles": ["static/**", "staticfiles/**"]
       }
     }
   ],
   "routes": [
-    {
-      "src": "/static/(.*)",
-      "dest": "capacity_connect/wsgi.py"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "capacity_connect/wsgi.py"
-    }
+    { "src": "/(.*)", "dest": "capacity_connect/wsgi.py" }
   ]
 }

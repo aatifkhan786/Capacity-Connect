@@ -5,3 +5,6 @@ venv/
 media/lesson_files/
 media/knowledge_posts/
 .env
+
+.vercel
+.env*

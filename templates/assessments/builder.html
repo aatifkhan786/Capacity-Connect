@@ -2,16 +2,27 @@
 {% load portal %}
 {% block title %}Builder · {{ quiz.title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' quiz.course.slug %}">{{ quiz.course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Assessment builder</div>
+<div class="breadcrumb">
+  <a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i>
+  <a href="{% url 'courses:manage' quiz.course.slug %}">{{ quiz.course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>
+  Quiz Builder
+</div>
+
 <div class="page-head">
-  <div><h1>{{ quiz.title }}</h1><p>{{ questions|length }} question{{ questions|length|pluralize }} · pass mark {{ quiz.pass_mark }}% · {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} min{% else %}no time limit{% endif %}</p></div>
-  <a href="{{ quiz.get_absolute_url }}" class="btn btn-outline"><i data-lucide="eye"></i>Learner view</a>
+  <div>
+    <h1>{{ quiz.title }}</h1>
+    <p>{{ questions|length }} question{{ questions|length|pluralize }} · Pass mark {{ quiz.pass_mark }}% · {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} min limit{% else %}No time limit{% endif %} · {% if quiz.max_attempts %}Max {{ quiz.max_attempts }} attempt{{ quiz.max_attempts|pluralize }}{% else %}Unlimited attempts{% endif %}</p>
+  </div>
+  <div class="flex flex-wrap">
+    <a href="{% url 'courses:manage' quiz.course.slug %}" class="btn btn-outline"><i data-lucide="arrow-left"></i>Back to Course</a>
+    <a href="{{ quiz.get_absolute_url }}" class="btn btn-outline"><i data-lucide="eye"></i>Learner View</a>
+  </div>
 </div>
 
 <div class="tabs" data-tabs="builder">
-  <button class="tab active" data-target="tab-questions"><i data-lucide="list-checks"></i>Questions <span class="count">{{ questions|length }}</span></button>
-  <button class="tab" data-target="tab-settings"><i data-lucide="settings-2"></i>Settings</button>
-  <button class="tab" data-target="tab-results"><i data-lucide="bar-chart-3"></i>Results <span class="count">{{ attempts|length }}</span></button>
+  <button class="tab active" data-target="tab-questions"><i data-lucide="list-checks"></i>Questions &amp; Generator <span class="count">{{ questions|length }}</span></button>
+  <button class="tab" data-target="tab-settings"><i data-lucide="settings-2"></i>Quiz Rules &amp; Settings</button>
+  <button class="tab" data-target="tab-results"><i data-lucide="bar-chart-3"></i>Learner Attempts <span class="count">{{ attempts|length }}</span></button>
 </div>
 
 <div class="tab-panel active" id="tab-questions" data-tab-panel="builder">
@@ -19,27 +30,201 @@
     <div>
       {% for q in questions %}
         <div class="q-card">
-          <div class="flex between" style="align-items:flex-start">
-            <div><span class="badge badge-primary">Q{{ forloop.counter }} · {{ q.points }} pt{{ q.points|pluralize }}</span><div class="mt-1" style="font-weight:600">{{ q.text|linebreaksbr }}</div></div>
-            <form method="post" action="{% url 'assessments:question_delete' q.pk %}" class="inline-form" data-confirm="Delete this question?">{% csrf_token %}<button class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i></button></form>
+          <div class="flex between" style="align-items:flex-start;gap:.75rem">
+            <div>
+              <span class="badge badge-primary">Q{{ forloop.counter }} · {{ q.points }} pt{{ q.points|pluralize }}</span>
+              <div class="mt-1" style="font-weight:600;font-size:1rem">{{ q.text|linebreaksbr }}</div>
+            </div>
+            <div class="flex nowrap" style="gap:.25rem">
+              <a href="{% url 'assessments:question_edit' q.pk %}" class="btn btn-ghost btn-sm" title="Edit question"><i data-lucide="pencil"></i></a>
+              <form method="post" action="{% url 'assessments:question_delete' q.pk %}" class="inline-form" data-confirm="Delete this question?">
+                {% csrf_token %}<button class="btn btn-ghost btn-sm" title="Delete question"><i data-lucide="trash-2"></i></button>
+              </form>
+            </div>
           </div>
-          <ol type="A">{% for c in q.choices.all %}<li class="{% if c.is_correct %}correct{% endif %}">{{ c.text }}{% if c.is_correct %} ✓{% endif %}</li>{% endfor %}</ol>
+          <ol type="A">
+            {% for c in q.choices.all %}
+              <li class="{% if c.is_correct %}correct{% endif %}">{{ c.text }}{% if c.is_correct %} ✓{% endif %}</li>
+            {% endfor %}
+          </ol>
           {% if q.explanation %}<div class="explain"><i data-lucide="lightbulb"></i><div>{{ q.explanation }}</div></div>{% endif %}
         </div>
       {% empty %}
-        <div class="card empty"><div class="empty-icon"><i data-lucide="list-plus"></i></div><h3>No questions yet</h3><p>Use the form to add your first multiple-choice question.</p></div>
+        <div class="card empty">
+          <div class="empty-icon"><i data-lucide="sparkles"></i></div>
+          <h3>No questions in this assessment yet</h3>
+          <p>Use the <b>AI MCQ Generator</b> on the right to create 1–5 questions in one click, or switch to <b>Manual Entry</b> to write your own.</p>
+        </div>
       {% endfor %}
     </div>
-    <form method="post" class="card sticky-card" novalidate>
-      {% csrf_token %}
-      <div class="flex between mb-1">
-        <h3 class="flex mb-0"><i data-lucide="plus-circle" style="color:var(--primary-text)"></i>Add question</h3>
-        <button type="button" class="btn btn-soft btn-sm" id="ai-mcq-btn" data-endpoint="{% url 'assessments:ai_question' quiz.pk %}"><i data-lucide="sparkles"></i>Draft MCQ</button>
+
+    <div class="card sticky-card builder-panel">
+      <div class="builder-mode-switch" role="tablist" aria-label="Question creation mode">
+        <button type="button" class="mode-btn active" data-mode="ai"><i data-lucide="sparkles"></i>AI MCQ Generator</button>
+        <button type="button" class="mode-btn" data-mode="manual"><i data-lucide="pen-line"></i>Manual Entry</button>
       </div>
-      <div id="ai-mcq-status" class="tiny muted mb-1" style="display:none"></div>
-      {% with form=question_form %}{% include "partials/form_fields.html" %}{% endwith %}
-      <button class="btn btn-primary btn-block mt-2"><i data-lucide="plus"></i>Add question</button>
-    </form>
+
+      <!-- AI MCQ GENERATOR MODE -->
+      <div id="mode-ai" class="builder-mode-pane active">
+        <div class="flex between mb-1">
+          <h3 class="mb-0 flex"><i data-lucide="bot" style="color:var(--primary-text)"></i>Generate Perfect MCQs</h3>
+          <span class="badge badge-primary">1-Click AI</span>
+        </div>
+        <p class="muted tiny mb-2">Enter topic, core concepts, difficulty &amp; style — click <b>Generate</b> to draft ready-to-use MCQs with explanations.</p>
+
+        {% if not ai_enabled %}
+          <div class="callout warning mb-2"><i data-lucide="alert-triangle"></i><div class="tiny">Gemini API key is not set in <code>.env</code>. You can still add questions anytime using <b>Manual Entry</b>.</div></div>
+        {% endif %}
+
+        {% if topic_suggestions %}
+          <div class="mb-1">
+            <div class="tiny muted mb-1">Quick pick from course syllabus:</div>
+            <div class="chip-row">
+              {% for t in topic_suggestions %}
+                <button type="button" class="topic-chip" data-topic="{{ t }}">{{ t|truncatechars:26 }}</button>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="stack" style="gap:.7rem">
+          <div class="field">
+            <label for="ai-topic">Topic / Chapter <span class="bad">*</span></label>
+            <input type="text" id="ai-topic" class="input" placeholder="e.g. REST API Authentication & JWT">
+          </div>
+          <div class="field">
+            <label for="ai-subject">Core Subject &amp; Key Concepts to Test</label>
+            <input type="text" id="ai-subject" class="input" placeholder="e.g. Token expiry, refresh flow, RBAC claims, status codes">
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ai-difficulty">Difficulty</label>
+              <select id="ai-difficulty" class="input select">
+                <option value="Beginner" {% if quiz.course.level == 'beginner' %}selected{% endif %}>Beginner</option>
+                <option value="Intermediate" {% if quiz.course.level == 'intermediate' %}selected{% endif %}>Intermediate</option>
+                <option value="Advanced" {% if quiz.course.level == 'advanced' %}selected{% endif %}>Advanced</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ai-style">Question Style</label>
+              <select id="ai-style" class="input select">
+                <option value="conceptual">Conceptual</option>
+                <option value="scenario">Scenario-Based</option>
+                <option value="practical">Practical / Code</option>
+                <option value="debugging">Debugging / Edge Case</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ai-count">How many MCQs</label>
+              <select id="ai-count" class="input select">
+                <option value="1">1 MCQ</option>
+                <option value="3" selected>3 MCQs</option>
+                <option value="5">5 MCQs</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ai-points">Points per MCQ</label>
+              <input type="number" id="ai-points" class="input" value="1" min="1" max="10">
+            </div>
+          </div>
+          <div class="field">
+            <label for="ai-notes">Learning Objective / Extra Instructions (Optional)</label>
+            <textarea id="ai-notes" rows="2" class="input" placeholder="Paste key rules, code snippet, or what learners commonly confuse…"></textarea>
+          </div>
+          <label class="check-field tiny" style="cursor:pointer">
+            <input type="checkbox" id="ai-auto-add">
+            <span>Auto-save generated MCQs straight into this quiz</span>
+          </label>
+          <button type="button" class="btn btn-primary btn-block" id="ai-mcq-btn"
+                  data-endpoint="{% url 'assessments:ai_question' quiz.pk %}"
+                  data-save-endpoint="{% url 'assessments:ai_save' quiz.pk %}">
+            <i data-lucide="sparkles"></i>Generate MCQs with AI
+          </button>
+          <div id="ai-mcq-status" class="tiny muted" style="display:none"></div>
+          <div id="ai-preview-wrap" style="display:none">
+            <div class="flex between mb-1">
+              <b class="small">Generated Preview</b>
+              <button type="button" class="btn btn-success btn-sm" id="ai-save-all-btn" style="display:none"><i data-lucide="check-check"></i>Add All to Quiz</button>
+            </div>
+            <div id="ai-preview-list" class="stack" style="gap:.65rem"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MANUAL ENTRY MODE -->
+      <div id="mode-manual" class="builder-mode-pane">
+        <div class="flex between mb-1">
+          <h3 class="mb-0 flex"><i data-lucide="plus-circle" style="color:var(--primary-text)"></i>Write MCQ Manually</h3>
+          <span class="badge">Full Control</span>
+        </div>
+        <p class="muted tiny mb-2">Write your question, enter options A–D, and click the green <b>Correct</b> circle next to the right answer.</p>
+        <form method="post" id="manual-q-form" novalidate>
+          {% csrf_token %}
+          {% if question_form.non_field_errors %}<div class="errornote">{{ question_form.non_field_errors }}</div>{% endif %}
+          <div class="stack" style="gap:.75rem">
+            <div class="field">
+              <label for="{{ question_form.text.id_for_label }}">Question <span class="bad">*</span></label>
+              {{ question_form.text }}
+              {{ question_form.text.errors }}
+            </div>
+
+            <div class="field">
+              <label>Options &amp; Correct Answer <span class="bad">*</span></label>
+              <div class="stack" style="gap:.45rem">
+                <div class="opt-input-row">
+                  <label class="opt-pick" title="Mark Option A as correct">
+                    <input type="radio" name="correct_pick" value="1" {% if question_form.correct.value == '1' or not question_form.correct.value %}checked{% endif %}>
+                    <span>A</span>
+                  </label>
+                  {{ question_form.choice_1 }}
+                </div>
+                {{ question_form.choice_1.errors }}
+                <div class="opt-input-row">
+                  <label class="opt-pick" title="Mark Option B as correct">
+                    <input type="radio" name="correct_pick" value="2" {% if question_form.correct.value == '2' %}checked{% endif %}>
+                    <span>B</span>
+                  </label>
+                  {{ question_form.choice_2 }}
+                </div>
+                {{ question_form.choice_2.errors }}
+                <div class="opt-input-row">
+                  <label class="opt-pick" title="Mark Option C as correct">
+                    <input type="radio" name="correct_pick" value="3" {% if question_form.correct.value == '3' %}checked{% endif %}>
+                    <span>C</span>
+                  </label>
+                  {{ question_form.choice_3 }}
+                </div>
+                {{ question_form.choice_3.errors }}
+                <div class="opt-input-row">
+                  <label class="opt-pick" title="Mark Option D as correct">
+                    <input type="radio" name="correct_pick" value="4" {% if question_form.correct.value == '4' %}checked{% endif %}>
+                    <span>D</span>
+                  </label>
+                  {{ question_form.choice_4 }}
+                </div>
+                {{ question_form.choice_4.errors }}
+              </div>
+              <div style="display:none">{{ question_form.correct }}</div>
+              {{ question_form.correct.errors }}
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ question_form.points.id_for_label }}">Points</label>
+                {{ question_form.points }}
+                {{ question_form.points.errors }}
+              </div>
+            </div>
+            <div class="field">
+              <label for="{{ question_form.explanation.id_for_label }}">Answer Explanation (Recommended)</label>
+              {{ question_form.explanation }}
+              {{ question_form.explanation.errors }}
+            </div>
+            <button type="submit" class="btn btn-primary btn-block"><i data-lucide="plus"></i>Add Question to Quiz</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -62,10 +247,13 @@
     <div class="table-wrap mt-1"><table class="table">
       <thead><tr><th>Learner</th><th>Date</th><th>Correct</th><th>Score</th><th></th></tr></thead>
       <tbody>{% for a in attempts %}
-        <tr><td><div class="person"><span class="avatar sm" style="background:{{ a.user.avatar_color }}">{{ a.user.initials }}</span><span class="name">{{ a.user.display_name }}</span></div></td>
+        <tr><td><a href="{% url 'courses:learner_detail' quiz.course.slug a.user.pk %}" class="person"><span class="avatar sm" style="background:{{ a.user.avatar_color }}">{{ a.user.initials }}</span><span class="name">{{ a.user.display_name }}</span></a></td>
           <td>{{ a.submitted_at|date:"d M Y, H:i" }}</td><td>{{ a.correct_count }}/{{ a.total_questions }}</td>
           <td><span class="badge {% if a.passed %}badge-success{% else %}badge-danger{% endif %}">{{ a.score|floatformat:0 }}%</span></td>
-          <td class="text-right"><a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">View</a></td></tr>
+          <td class="text-right nowrap">
+            <a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">Answers</a>
+            <a href="{% url 'courses:learner_detail' quiz.course.slug a.user.pk %}" class="btn btn-soft btn-sm">Mentor</a>
+          </td></tr>
       {% empty %}<tr><td colspan="5" class="center muted">No attempts yet.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
@@ -74,30 +262,158 @@
 {% block scripts %}
 <script>
 (function(){
+  const modeBtns = document.querySelectorAll(".mode-btn");
+  const modePanes = document.querySelectorAll(".builder-mode-pane");
+  function switchMode(mode) {
+    modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+    modePanes.forEach(p => p.classList.toggle("active", p.id === "mode-" + mode));
+  }
+  modeBtns.forEach(b => b.addEventListener("click", () => switchMode(b.dataset.mode)));
+
+  {% if question_form.errors %}
+    switchMode("manual");
+  {% endif %}
+
+  // Sync visual A/B/C/D radio buttons with hidden Django select #id_correct
+  const correctSelect = document.getElementById("id_correct");
+  const picks = document.querySelectorAll("input[name=correct_pick]");
+  function syncFromPick() {
+    const checked = document.querySelector("input[name=correct_pick]:checked");
+    if (correctSelect && checked) correctSelect.value = checked.value;
+  }
+  picks.forEach(r => r.addEventListener("change", syncFromPick));
+  syncFromPick();
+
+  // Topic suggestion chips
+  const topicInput = document.getElementById("ai-topic");
+  document.querySelectorAll(".topic-chip").forEach(ch => {
+    ch.addEventListener("click", () => {
+      if (topicInput) topicInput.value = ch.dataset.topic || "";
+    });
+  });
+
+  // AI MCQ Generator
   const btn = document.getElementById("ai-mcq-btn");
   if (!btn) return;
   const status = document.getElementById("ai-mcq-status");
+  const previewWrap = document.getElementById("ai-preview-wrap");
+  const previewList = document.getElementById("ai-preview-list");
+  const saveAllBtn = document.getElementById("ai-save-all-btn");
+  const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
+  let generatedItems = [];
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  }
+
+  async function saveQuestions(items, triggerBtn) {
+    if (triggerBtn) triggerBtn.disabled = true;
+    status.style.display = "block";
+    status.textContent = "Saving question(s) to quiz…";
+    try {
+      const res = await fetch(btn.dataset.saveEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ questions: items })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        window.location.reload();
+      } else {
+        status.textContent = data.error || "Could not save question.";
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    } catch (e) {
+      status.textContent = "Network error while saving.";
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  function loadIntoManual(item) {
+    ["text", "choice_1", "choice_2", "choice_3", "choice_4", "explanation", "points"].forEach(k => {
+      const el = document.getElementById("id_" + k);
+      if (el && item[k] !== undefined) el.value = item[k];
+    });
+    if (correctSelect && item.correct) correctSelect.value = item.correct;
+    picks.forEach(r => { r.checked = (r.value === String(item.correct || "1")); });
+    switchMode("manual");
+  }
+
+  function renderPreviews(items) {
+    generatedItems = items;
+    previewList.innerHTML = "";
+    if (!items.length) {
+      previewWrap.style.display = "none";
+      return;
+    }
+    previewWrap.style.display = "block";
+    saveAllBtn.style.display = items.length > 1 ? "inline-flex" : "none";
+
+    items.forEach((item, idx) => {
+      const card = document.createElement("div");
+      card.className = "ai-draft-card";
+      const opts = ["1","2","3","4"].map((k, i) => {
+        const txt = item["choice_" + k];
+        if (!txt) return "";
+        const letter = ["A","B","C","D"][i];
+        const isRight = String(item.correct) === k;
+        return `<div class="ai-draft-opt ${isRight ? 'right' : ''}"><b>${letter}.</b> ${escapeHtml(txt)}${isRight ? ' ✓' : ''}</div>`;
+      }).join("");
+      card.innerHTML = `
+        <div class="flex between mb-1"><span class="badge badge-primary">Draft ${idx + 1} · ${item.points || 1} pt</span></div>
+        <div class="small" style="font-weight:700;margin-bottom:.4rem">${escapeHtml(item.text)}</div>
+        <div class="stack" style="gap:.2rem;margin-bottom:.45rem">${opts}</div>
+        ${item.explanation ? `<div class="tiny muted mb-1"><b>Explanation:</b> ${escapeHtml(item.explanation)}</div>` : ""}
+        <div class="flex" style="gap:.4rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm ai-add-one">Add to Quiz</button>
+          <button type="button" class="btn btn-outline btn-sm ai-edit-one">Edit in Manual</button>
+        </div>
+      `;
+      card.querySelector(".ai-add-one").addEventListener("click", (e) => saveQuestions([item], e.currentTarget));
+      card.querySelector(".ai-edit-one").addEventListener("click", () => loadIntoManual(item));
+      previewList.appendChild(card);
+    });
+  }
+
+  saveAllBtn.addEventListener("click", () => saveQuestions(generatedItems, saveAllBtn));
+
   btn.addEventListener("click", async () => {
-    const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
-    btn.disabled = true; status.style.display = "block"; status.textContent = "Drafting MCQ question with Gemini AI…";
+    const autoAdd = document.getElementById("ai-auto-add").checked;
+    const payload = {
+      topic: document.getElementById("ai-topic").value.trim(),
+      core_subject: document.getElementById("ai-subject").value.trim(),
+      difficulty: document.getElementById("ai-difficulty").value,
+      style: document.getElementById("ai-style").value,
+      count: document.getElementById("ai-count").value,
+      points: document.getElementById("ai-points").value,
+      notes: document.getElementById("ai-notes").value.trim(),
+      auto_add: autoAdd
+    };
+    btn.disabled = true;
+    status.style.display = "block";
+    status.textContent = "Generating tailored MCQ(s) with Gemini AI…";
     try {
       const res = await fetch(btn.dataset.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-        body: JSON.stringify({})
+        body: JSON.stringify(payload)
       });
-      const d = await res.json();
-      if (res.ok && d.text) {
-        ["text", "choice_1", "choice_2", "choice_3", "choice_4", "correct", "explanation"].forEach((k) => {
-          const el = document.getElementById("id_" + k);
-          if (el && d[k] !== undefined) el.value = d[k];
-        });
-        status.textContent = "Draft populated below — review and click Add question to save.";
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.questions) && data.questions.length) {
+        if (autoAdd && data.saved_count > 0) {
+          window.location.reload();
+          return;
+        }
+        renderPreviews(data.questions);
+        status.textContent = `Generated ${data.questions.length} MCQ(s). Review below and click Add to Quiz (or Edit in Manual).`;
       } else {
-        status.textContent = d.error || "Unable to draft question right now.";
+        status.textContent = data.error || "Unable to generate MCQs right now.";
       }
-    } catch (e) { status.textContent = "Network error while contacting Gemini AI."; }
-    finally { btn.disabled = false; }
+    } catch (e) {
+      status.textContent = "Network error while contacting Gemini AI.";
+    } finally {
+      btn.disabled = false;
+    }
   });
 })();
 </script>

@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"author_id":{"$numberInt":"1"}},"name":"knowledge_post_author_id_b385f0dc"}],"uuid":"ddbc017a61764e60baa8453c00dbec02","collectionName":"knowledge_post","type":"collection"}

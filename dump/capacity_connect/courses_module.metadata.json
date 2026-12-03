@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"course_id":{"$numberInt":"1"}},"name":"courses_module_course_id_7d4820de"}],"uuid":"68654eee1f6245ab8ba66f6ee25c9924","collectionName":"courses_module","type":"collection"}

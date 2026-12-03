@@ -209,3 +209,33 @@ class Certificate(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:certificate", args=[self.code])
+
+
+class MentorNote(models.Model):
+    """Personalized trainer-to-learner guidance, lesson recommendation, or assigned exam."""
+
+    class Kind(models.TextChoices):
+        GUIDANCE = "guidance", "Personalized Guidance"
+        EXAM = "exam", "Assigned Exam / Retake"
+        REVISION = "revision", "Lesson Revision"
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="mentor_notes")
+    learner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mentor_notes_received")
+    trainer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mentor_notes_sent")
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.GUIDANCE)
+    title = models.CharField(max_length=160)
+    message = models.TextField()
+    recommended_lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    recommended_quiz = models.ForeignKey(
+        "assessments.Quiz", on_delete=models.SET_NULL, null=True, blank=True, related_name="mentor_assignments"
+    )
+    learner_reply = models.TextField(blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.trainer} → {self.learner}: {self.title}"

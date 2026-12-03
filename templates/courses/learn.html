@@ -29,6 +29,17 @@
   </aside>
 
   <article class="card">
+    {% if mentor_notes %}
+      <div class="callout mb-2">
+        <i data-lucide="heart-handshake"></i>
+        <div class="small">
+          <b>Mentor Note from {{ mentor_notes.0.trainer.display_name }}:</b> {{ mentor_notes.0.title }} — {{ mentor_notes.0.message|truncatechars:160 }}
+          {% if mentor_notes.0.recommended_quiz %}
+            <a href="{{ mentor_notes.0.recommended_quiz.get_absolute_url }}" class="btn btn-primary btn-sm" style="margin-left:.5rem">Take Assigned Exam</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
     <div class="flex between flex-wrap mb-2">
       <div>
         <div class="muted tiny" style="font-weight:700;text-transform:uppercase;letter-spacing:.07em">Lesson {{ position }} · {{ lesson.duration_minutes }} min{% if lesson.video_url %} video &amp; guide{% else %} read{% endif %}</div>

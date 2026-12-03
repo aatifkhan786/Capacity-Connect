@@ -2282,3 +2282,81 @@ a.lesson-line:hover { padding-left: 1.45rem; color: var(--primary-text); }
   text-align: center; padding: 2.5rem 1rem; color: var(--muted); font-size: .88rem;
 }
 .notif-empty svg { width: 32px; height: 32px; color: #93c5fd; margin-bottom: .5rem; }
+
+/* Trainer Workflow Steps, Upgraded Quiz Builder & Mentor Cards */
+.trainer-steps {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem;
+}
+.step-pill {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .8rem .95rem; border-radius: 13px;
+  background: #ffffff; border: 1px solid var(--border);
+  transition: border-color .18s, box-shadow .18s, transform .15s;
+}
+.step-pill:hover { border-color: #93c5fd; box-shadow: var(--shadow); transform: translateY(-1px); }
+.step-pill .step-num {
+  width: 30px; height: 30px; border-radius: 999px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: .82rem;
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+}
+.step-pill.active .step-num { background: var(--primary-soft); color: var(--primary-text); border-color: #bfdbfe; }
+.step-pill.done { border-color: #bbf7d0; background: #f0fdf4; }
+.step-pill.done .step-num { background: var(--success-soft); color: var(--success); border-color: #86efac; }
+
+.builder-mode-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .35rem;
+  padding: .3rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+.mode-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  padding: .52rem .75rem; border: 0; border-radius: 9px; background: transparent;
+  font: inherit; font-size: .84rem; font-weight: 700; color: var(--muted); cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.mode-btn svg { width: 15px; height: 15px; }
+.mode-btn.active { background: #ffffff; color: var(--primary-text); box-shadow: 0 2px 8px -4px rgba(15, 23, 42, .18); }
+.builder-mode-pane { display: none; }
+.builder-mode-pane.active { display: block; }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: .35rem; }
+.topic-chip {
+  border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
+  border-radius: 999px; padding: .22rem .65rem; font: inherit; font-size: .74rem; font-weight: 600;
+  cursor: pointer; transition: background .15s, border-color .15s;
+}
+.topic-chip:hover { background: #dbeafe; border-color: #60a5fa; }
+
+.opt-input-row { display: flex; align-items: center; gap: .45rem; }
+.opt-input-row .input { flex: 1; }
+.opt-pick {
+  display: inline-flex; align-items: center; gap: .25rem; cursor: pointer;
+  padding: .42rem .55rem; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--surface-2); font-size: .78rem; font-weight: 700; color: var(--muted); flex-shrink: 0;
+}
+.opt-pick:has(input:checked) { background: var(--success-soft); border-color: #86efac; color: var(--success); }
+.opt-pick input { margin: 0; accent-color: var(--success); cursor: pointer; }
+
+.ai-draft-card {
+  padding: .85rem .95rem; border-radius: 12px;
+  background: #f8fbff; border: 1px solid #bfdbfe;
+}
+.ai-draft-opt { font-size: .8rem; color: var(--text-2); padding: .15rem .35rem; border-radius: 6px; }
+.ai-draft-opt.right { background: var(--success-soft); color: var(--success); font-weight: 700; }
+
+.mentor-note-card {
+  padding: .9rem 1rem; border-radius: 12px;
+  background: #f8fbff; border: 1px solid #dbeafe;
+}
+.mentor-reply-box {
+  padding: .65rem .8rem; border-radius: 10px;
+  background: #ffffff; border: 1px solid #e2e8f0;
+}
+
+@media (max-width: 900px) {
+  .trainer-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .trainer-steps { grid-template-columns: 1fr; }
+}

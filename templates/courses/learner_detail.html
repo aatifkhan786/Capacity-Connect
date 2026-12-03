@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% load portal %}
+{% block title %}{{ learner.display_name }} · Mentor View{% endblock %}
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i>
+  <a href="{% url 'courses:manage' course.slug %}">{{ course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>
+  <a href="{% url 'courses:learners' course.slug %}">Learners</a><i data-lucide="chevron-right" style="width:14px"></i>
+  {{ learner.display_name }}
+</div>
+
+<div class="card mb-2">
+  <div class="flex between flex-wrap" style="gap:1rem;align-items:center">
+    <div class="flex" style="gap:1rem;align-items:center">
+      <span class="avatar lg" style="background:{{ learner.avatar_color }}">{{ learner.initials }}</span>
+      <div>
+        <div class="flex flex-wrap" style="gap:.45rem;align-items:center">
+          <h1 class="mb-0" style="font-size:1.45rem">{{ learner.display_name }}</h1>
+          <span class="badge badge-primary">{{ learner_level.name }} · {{ learner_points }} pts</span>
+          {% if certificate %}<span class="badge badge-success"><i data-lucide="award"></i>Certified ({{ certificate.code }})</span>{% endif %}
+        </div>
+        <div class="muted small mt-1">
+          {{ learner.designation|default:"Learner" }}{% if learner.department %} · {{ learner.department }}{% endif %}{% if learner.employee_id %} · {{ learner.employee_id }}{% endif %}
+          · Enrolled {{ enrollment.enrolled_at|date:"d M Y" }}
+        </div>
+        <div class="muted tiny mt-1">
+          Lessons: <b>{{ done_lessons_count }}/{{ total_lessons_count }}</b>
+          {% if enrollment.last_lesson %} · Last opened: <b>{{ enrollment.last_lesson.title }}</b>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap" style="gap:.65rem;align-items:center">
+      <div class="ring {% if progress == 100 %}success{% endif %}" style="--p:{{ progress }};width:78px;height:78px">
+        <div><div class="stat-value" style="font-size:1.1rem">{{ progress }}%</div><div class="muted tiny">done</div></div>
+      </div>
+      <div class="stack" style="gap:.4rem">
+        <a href="{% url 'assessments:create' course.slug %}?for_learner={{ learner.pk }}" class="btn btn-primary btn-sm">
+          <i data-lucide="clipboard-plus"></i>Create Targeted Exam
+        </a>
+        <a href="{% url 'accounts:person' learner.username %}" class="btn btn-outline btn-sm">
+          <i data-lucide="user"></i>Full Profile
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="layout-main">
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-head">
+        <h2><i data-lucide="clipboard-check"></i>Assessment &amp; Exam Performance</h2>
+        <span class="muted small">{{ attempts|length }} total attempt{{ attempts|length|pluralize }}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Assessment</th><th>Attempts</th><th>Best Score</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+          {% for qz in quizzes %}
+            <tr>
+              <td><b>{{ qz.title }}</b><div class="muted tiny">{{ qz.num_questions }} questions · pass {{ qz.pass_mark }}%</div></td>
+              <td>{{ qz.learner_attempts|length }}{% if qz.max_attempts %}/{{ qz.max_attempts }}{% endif %}</td>
+              <td>{% if qz.learner_best is not None %}<b class="{{ qz.learner_best|pct_class }}">{{ qz.learner_best|floatformat:0 }}%</b>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>
+                {% if qz.learner_passed %}<span class="badge badge-success">Passed</span>
+                {% elif qz.learner_attempts %}<span class="badge badge-danger">Needs Retake</span>
+                {% else %}<span class="badge">Not attempted</span>{% endif %}
+              </td>
+              <td class="text-right nowrap">
+                {% if qz.learner_attempts %}
+                  <a href="{% url 'assessments:result' qz.learner_attempts.0.pk %}" class="btn btn-soft btn-sm">Latest Answers</a>
+                {% endif %}
+                <a href="{% url 'assessments:builder' qz.pk %}" class="btn btn-ghost btn-sm" title="Edit Quiz"><i data-lucide="wrench"></i></a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="center muted">No assessments in this course yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if missed_questions %}
+    <div class="card">
+      <div class="card-head">
+        <h2><i data-lucide="alert-circle" style="color:var(--warning)"></i>Weak Concepts (Missed Questions)</h2>
+        <span class="badge badge-warning">{{ missed_questions|length }} topic{{ missed_questions|length|pluralize }}</span>
+      </div>
+      <div class="stack" style="gap:.65rem">
+        {% for m in missed_questions %}
+          <div class="q-card" style="margin-bottom:0">
+            <div class="muted tiny mb-1">{{ m.quiz.title }}</div>
+            <div style="font-weight:600">{{ m.question.text }}</div>
+            <div class="flex flex-wrap mt-1 small" style="gap:1rem">
+              <span class="bad"><i data-lucide="x-circle" style="width:14px;vertical-align:-2px"></i> Picked: {{ m.picked_text }}</span>
+              <span class="good"><i data-lucide="check-circle-2" style="width:14px;vertical-align:-2px"></i> Correct: {{ m.right_text }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head">
+        <h2><i data-lucide="list-checks"></i>Lesson-by-Lesson Progress</h2>
+        <span class="muted small">{{ done_lessons_count }}/{{ total_lessons_count }} completed</span>
+      </div>
+      {% for m in modules %}
+        <div class="module-block">
+          <div class="mhead">
+            <span class="badge badge-primary">Module {{ m.order }}</span>
+            <b class="grow">{{ m.title }}</b>
+          </div>
+          {% for l in m.lesson_list %}
+            <div class="lesson-line {% if l.done %}done{% endif %}">
+              <i data-lucide="{% if l.done %}check-circle-2{% else %}circle{% endif %}" class="state"></i>
+              <span class="grow">{{ l.order }}. {{ l.title }}</span>
+              {% if l.done %}
+                <span class="badge badge-success">Done {{ l.done_at|date:"d M" }}</span>
+              {% else %}
+                <span class="muted tiny">Pending</span>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% empty %}
+        <p class="muted small">No modules in this course.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="stack sticky-card">
+    <div class="card">
+      <div class="flex between mb-1">
+        <h3 class="mb-0 flex"><i data-lucide="message-circle-heart" style="color:var(--primary-text)"></i>Mentor Guidance &amp; Exam</h3>
+        <button type="button" class="btn btn-soft btn-sm" id="ai-mentor-btn"
+                data-endpoint="{% url 'courses:learner_ai_mentor' course.slug learner.pk %}">
+          <i data-lucide="sparkles"></i>AI Draft
+        </button>
+      </div>
+      <p class="muted tiny mb-2">Send personalized tips, suggest a lesson to revise, or assign a quiz/exam directly to {{ learner.first_name|default:learner.display_name }}.</p>
+      <div id="ai-mentor-status" class="tiny muted mb-1" style="display:none"></div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% with form=mentor_form %}{% include "partials/form_fields.html" %}{% endwith %}
+        <button class="btn btn-primary btn-block mt-2"><i data-lucide="send"></i>Send Mentor Guidance</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3><i data-lucide="messages-square"></i>Mentor Thread</h3><span class="badge">{{ mentor_notes|length }}</span></div>
+      <div class="stack" style="gap:.75rem">
+        {% for note in mentor_notes %}
+          <div class="mentor-note-card">
+            <div class="flex between" style="align-items:flex-start;gap:.5rem">
+              <div>
+                <span class="badge {% if note.kind == 'exam' %}badge-warning{% elif note.kind == 'revision' %}badge-info{% else %}badge-primary{% endif %}">{{ note.get_kind_display }}</span>
+                <div class="mt-1" style="font-weight:700">{{ note.title }}</div>
+              </div>
+              <form method="post" action="{% url 'courses:mentor_delete' note.pk %}" class="inline-form" data-confirm="Delete this mentor note?">
+                {% csrf_token %}
+                <button class="btn btn-ghost btn-sm" title="Remove"><i data-lucide="trash-2"></i></button>
+              </form>
+            </div>
+            <p class="small mt-1 mb-1" style="color:var(--text-2)">{{ note.message|linebreaksbr }}</p>
+            {% if note.recommended_lesson %}
+              <div class="tiny muted"><i data-lucide="book-open" style="width:12px;vertical-align:-2px"></i> Lesson: <b>{{ note.recommended_lesson.title }}</b></div>
+            {% endif %}
+            {% if note.recommended_quiz %}
+              <div class="tiny muted"><i data-lucide="clipboard-check" style="width:12px;vertical-align:-2px"></i> Exam: <b>{{ note.recommended_quiz.title }}</b></div>
+            {% endif %}
+            <div class="muted tiny mt-1">Sent by {{ note.trainer.display_name }} · {{ note.created_at|date:"d M Y, H:i" }}</div>
+            {% if note.learner_reply %}
+              <div class="mentor-reply-box mt-1">
+                <div class="tiny" style="font-weight:700;color:var(--primary-text)"><i data-lucide="corner-down-right" style="width:12px;vertical-align:-2px"></i> {{ learner.first_name|default:learner.username }}'s Reply:</div>
+                <div class="small mt-1">{{ note.learner_reply|linebreaksbr }}</div>
+                <div class="muted tiny mt-1">{{ note.replied_at|date:"d M Y, H:i" }}</div>
+              </div>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="muted small mb-0">No mentor notes sent yet. Use the form above to check in or assign a follow-up quiz.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const btn = document.getElementById("ai-mentor-btn");
+  if (!btn) return;
+  const status = document.getElementById("ai-mentor-status");
+  const csrf = document.querySelector("input[name=csrfmiddlewaretoken]")?.value || "";
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    status.style.display = "block";
+    status.textContent = "Analyzing learner progress & drafting personalized mentor note…";
+    try {
+      const res = await fetch(btn.dataset.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (res.ok && data.message) {
+        const titleEl = document.getElementById("id_title");
+        const msgEl = document.getElementById("id_message");
+        if (titleEl && data.title) titleEl.value = data.title;
+        if (msgEl) msgEl.value = data.message;
+        status.textContent = "Draft filled below — review, optionally attach a lesson/quiz, and click Send.";
+      } else {
+        status.textContent = data.error || "Unable to draft mentor advice right now.";
+      }
+    } catch (e) {
+      status.textContent = "Network error while contacting Gemini AI.";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

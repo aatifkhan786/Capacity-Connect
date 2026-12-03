@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261226">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261227">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 21l7-11 7 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
   {% block head %}{% endblock %}
 </head>
@@ -89,7 +89,7 @@
         <a href="{% url 'core:dashboard' %}" class="{% nav_active 'core:dashboard' %}"><i data-lucide="layout-dashboard"></i>Dashboard</a>
 
         <div class="nav-label">Training Studio</div>
-        <a href="{% url 'courses:studio' %}" class="{% nav_active 'courses:studio' 'courses:manage' 'courses:edit' 'courses:learners' 'courses:lesson_add' 'courses:lesson_edit' 'courses:module_edit' 'assessments:builder' 'assessments:create' %}"><i data-lucide="pen-tool"></i>Course Studio</a>
+        <a href="{% url 'courses:studio' %}" class="{% nav_active 'courses:studio' 'courses:manage' 'courses:edit' 'courses:learners' 'courses:learner_detail' 'courses:lesson_add' 'courses:lesson_edit' 'courses:module_edit' 'assessments:builder' 'assessments:create' 'assessments:question_edit' %}"><i data-lucide="pen-tool"></i>Course Studio</a>
         <a href="{% url 'courses:create' %}" class="{% nav_active 'courses:create' %}"><i data-lucide="plus-circle"></i>Create Course</a>
         <a href="{% url 'core:analytics' %}" class="{% nav_active 'core:analytics' %}"><i data-lucide="bar-chart-3"></i>Analytics &amp; CSV</a>
 

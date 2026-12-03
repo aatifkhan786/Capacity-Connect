@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import trainer_required
 from accounts.models import User
 from assessments.models import Attempt, Quiz
-from courses.models import Category, Certificate, Course, Enrollment, LessonProgress
+from courses.models import Category, Certificate, Course, Enrollment, LessonProgress, MentorNote
 from courses.services import attach_course_stats, progress_map
 from courses.views import _infer_role_track
 from knowledge.models import Post
@@ -130,6 +130,45 @@ def _trainer_dashboard(request):
         c.primary_quiz = c.course_quizzes[0] if c.course_quizzes else None
 
     my_courses.sort(key=lambda c: (-c.num_enrolled, -c.created_at.timestamp()))
+
+    # Identify learners needing mentor attention (failed quiz or <40% progress & incomplete)
+    full_enrollments = list(Enrollment.objects.filter(course_id__in=ids, completed_at__isnull=True).select_related("user", "course"))
+    course_by_id = {c.pk: c for c in my_courses}
+    best_by_uc = {}
+    failed_uc = set()
+    for a in attempts:
+        key = (a.user_id, a.quiz.course_id)
+        best_by_uc[key] = max(best_by_uc.get(key, 0), a.score)
+        if not a.passed:
+            failed_uc.add(key)
+
+    mentor_attention = []
+    if full_enrollments:
+        lesson_counts = defaultdict(int)
+        from courses.models import Lesson
+        for cid in Lesson.objects.filter(module__course_id__in=ids).values_list("module__course_id", flat=True):
+            lesson_counts[cid] += 1
+        prog_cache = {}
+        for enr in full_enrollments:
+            if enr.user_id not in prog_cache:
+                prog_cache[enr.user_id] = progress_map(enr.user, [e.course_id for e in full_enrollments if e.user_id == enr.user_id])
+            pct = prog_cache[enr.user_id].get(enr.course_id, 0)
+            best_sc = best_by_uc.get((enr.user_id, enr.course_id))
+            failed_quiz = (enr.user_id, enr.course_id) in failed_uc and (best_sc is None or best_sc < 60)
+            if failed_quiz or pct < 40:
+                mentor_attention.append({
+                    "user": enr.user,
+                    "course": course_by_id.get(enr.course_id, enr.course),
+                    "progress": pct,
+                    "best_score": best_sc,
+                    "reason": "Quiz needs retake" if failed_quiz else ("Not started" if pct == 0 else "Low progress"),
+                })
+        mentor_attention.sort(key=lambda item: (item["best_score"] is not None, item["progress"]))
+
+    recent_mentor_notes = list(
+        MentorNote.objects.filter(course_id__in=ids).select_related("learner", "course", "recommended_quiz")[:6]
+    )
+
     recent_notes = (
         Announcement.objects.select_related("author")[:5]
         if user.is_portal_admin
@@ -148,6 +187,8 @@ def _trainer_dashboard(request):
         "my_courses": my_courses,
         "recent_attempts": attempts[:8],
         "recent_announcements": recent_notes,
+        "mentor_attention": mentor_attention[:6],
+        "recent_mentor_notes": recent_mentor_notes,
     }
     return render(request, "core/trainer_dashboard.html", {
         "trainer": trainer_ctx,
@@ -181,6 +222,10 @@ def dashboard(request):
 
     certificates = list(Certificate.objects.filter(user=user).select_related("course"))
     my_posts = list(Post.objects.filter(author=user)[:5])
+    mentor_notes = list(
+        MentorNote.objects.filter(learner=user)
+        .select_related("trainer", "course", "recommended_lesson", "recommended_quiz")[:6]
+    )
 
     badges = badges_for(user)
     passed_attempts = [a for a in all_attempts if a.passed]
@@ -262,6 +307,7 @@ def dashboard(request):
         "completed_courses": completed,
         "certificates": certificates,
         "my_posts": my_posts,
+        "mentor_notes": mentor_notes,
         "recommended": recommended,
         "mandatory_pending": mandatory_pending,
         "stats": {

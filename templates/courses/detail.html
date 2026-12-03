@@ -28,6 +28,40 @@
 
 <div class="layout-main">
   <div class="stack">
+    {% if mentor_notes %}
+    <div class="card">
+      <div class="card-head"><h2><i data-lucide="heart-handshake"></i>Trainer Mentor Guidance</h2><span class="badge badge-primary">{{ mentor_notes|length }}</span></div>
+      <div class="stack" style="gap:.65rem">
+        {% for note in mentor_notes %}
+          <div class="mentor-note-card">
+            <div class="flex between flex-wrap" style="gap:.5rem">
+              <b>{{ note.title }}</b>
+              <span class="badge {% if note.kind == 'exam' %}badge-warning{% else %}badge-primary{% endif %}">{{ note.get_kind_display }}</span>
+            </div>
+            <p class="small mt-1 mb-1" style="color:var(--text-2)">{{ note.message|linebreaksbr }}</p>
+            <div class="flex flex-wrap" style="gap:.45rem">
+              {% if note.recommended_quiz %}
+                <a href="{{ note.recommended_quiz.get_absolute_url }}" class="btn btn-primary btn-sm"><i data-lucide="clipboard-check"></i>Take Assigned Exam</a>
+              {% endif %}
+              {% if note.recommended_lesson %}
+                <a href="{% url 'courses:learn_lesson' course.slug note.recommended_lesson.pk %}" class="btn btn-soft btn-sm"><i data-lucide="book-open"></i>Revise Lesson</a>
+              {% endif %}
+            </div>
+            {% if note.learner_reply %}
+              <div class="mentor-reply-box mt-1"><div class="tiny" style="font-weight:700;color:var(--primary-text)">Your reply:</div><div class="small">{{ note.learner_reply|linebreaksbr }}</div></div>
+            {% else %}
+              <form method="post" action="{% url 'courses:mentor_reply' note.pk %}" class="flex mt-1" style="gap:.45rem">
+                {% csrf_token %}
+                <input type="text" name="learner_reply" class="input" placeholder="Reply to {{ note.trainer.display_name }}…" required maxlength="1500">
+                <button type="submit" class="btn btn-outline btn-sm">Reply</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
     {% if course.outcome_list %}
     <div class="card">
       <h2>What you'll learn</h2>

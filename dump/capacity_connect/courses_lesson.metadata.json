@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"module_id":{"$numberInt":"1"}},"name":"courses_lesson_module_id_41252914"}],"uuid":"6611fd6bd6dd44b7b3d3b9be397f65c4","collectionName":"courses_lesson","type":"collection"}

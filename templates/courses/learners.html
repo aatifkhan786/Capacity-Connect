@@ -2,22 +2,59 @@
 {% load portal %}
 {% block title %}Learners · {{ course.title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' course.slug %}">{{ course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Learners</div>
-<div class="page-head"><div><h1>Learner progress</h1><p>{{ enrollments|length }} learner{{ enrollments|length|pluralize }} enrolled in {{ course.title }}.</p></div>
-  <a href="{% url 'core:export' %}" class="btn btn-outline"><i data-lucide="download"></i>Export CSV</a></div>
+<div class="breadcrumb"><a href="{% url 'courses:studio' %}">Course Studio</a><i data-lucide="chevron-right" style="width:14px"></i><a href="{% url 'courses:manage' course.slug %}">{{ course.title }}</a><i data-lucide="chevron-right" style="width:14px"></i>Learners &amp; Mentoring</div>
+<div class="page-head">
+  <div>
+    <h1>Learners &amp; Mentor Tracking</h1>
+    <p>{{ enrollments|length }} learner{{ enrollments|length|pluralize }} enrolled in <b>{{ course.title }}</b>{% if attention_count %} · <span class="bad">{{ attention_count }} need{{ attention_count|pluralize:"s," }} mentor attention</span>{% endif %}.</p>
+  </div>
+  <div class="flex flex-wrap">
+    <a href="{% url 'courses:manage' course.slug %}" class="btn btn-outline"><i data-lucide="arrow-left"></i>Course Content</a>
+    <a href="{% url 'core:export' %}" class="btn btn-outline"><i data-lucide="download"></i>Export CSV</a>
+  </div>
+</div>
+
+<div class="callout mb-2">
+  <i data-lucide="heart-handshake"></i>
+  <div class="small">Click <b>View &amp; Mentor</b> on any learner to inspect lesson-by-lesson completion, missed quiz questions, send personalized guidance, or assign a targeted exam.</div>
+</div>
+
 <div class="card flush">
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Learner</th><th>Department</th><th>Enrolled</th><th>Progress</th><th>Best score</th><th>Status</th></tr></thead>
+      <thead><tr><th>Learner</th><th>Lessons</th><th>Progress</th><th>Best Score</th><th>Mentor Status</th><th class="text-right">Action</th></tr></thead>
       <tbody>
       {% for e in enrollments %}
         <tr>
-          <td><a href="{% url 'accounts:person' e.user.username %}" class="person"><span class="avatar sm" style="background:{{ e.user.avatar_color }}">{{ e.user.initials }}</span><span class="name">{{ e.user.display_name }}</span></a></td>
-          <td class="muted">{{ e.user.department|default:"—" }}</td>
-          <td class="nowrap">{{ e.enrolled_at|date:"d M Y" }}</td>
+          <td>
+            <a href="{% url 'courses:learner_detail' course.slug e.user.pk %}" class="person">
+              <span class="avatar sm" style="background:{{ e.user.avatar_color }}">{{ e.user.initials }}</span>
+              <div>
+                <span class="name">{{ e.user.display_name }}</span>
+                <div class="muted tiny">{{ e.user.department|default:e.user.designation|default:"Learner" }}{% if e.last_lesson %} · Last: {{ e.last_lesson.title|truncatechars:24 }}{% endif %}</div>
+              </div>
+            </a>
+          </td>
+          <td class="nowrap">{{ e.done_lessons }}/{{ e.total_lessons }}</td>
           <td style="min-width:150px"><div class="progress-row"><div class="progress {% if e.progress == 100 %}success{% endif %}"><span style="width:{{ e.progress }}%"></span></div>{{ e.progress }}%</div></td>
-          <td>{% if e.best_score is not None %}<b class="{{ e.best_score|pct_class }}">{{ e.best_score|floatformat:0 }}%</b>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{% if e.is_completed %}<span class="badge badge-success">Completed {{ e.completed_at|date:"d M" }}</span>{% elif e.progress %}<span class="badge badge-primary">In progress</span>{% else %}<span class="badge">Not started</span>{% endif %}</td>
+          <td>{% if e.best_score is not None %}<b class="{{ e.best_score|pct_class }}">{{ e.best_score|floatformat:0 }}%</b> <span class="muted tiny">({{ e.attempts_count }})</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>
+            {% if e.is_completed %}
+              <span class="badge badge-success">Completed {{ e.completed_at|date:"d M" }}</span>
+            {% elif e.needs_attention %}
+              <span class="badge badge-warning">Needs Help</span>
+            {% elif e.progress %}
+              <span class="badge badge-primary">In Progress</span>
+            {% else %}
+              <span class="badge">Not Started</span>
+            {% endif %}
+            {% if e.replies_count %}<span class="badge badge-info">{{ e.replies_count }} repl{{ e.replies_count|pluralize:"y,ies" }}</span>{% endif %}
+          </td>
+          <td class="text-right nowrap">
+            <a href="{% url 'courses:learner_detail' course.slug e.user.pk %}" class="btn btn-primary btn-sm">
+              <i data-lucide="user-check"></i>View &amp; Mentor{% if e.mentor_notes_count %} ({{ e.mentor_notes_count }}){% endif %}
+            </a>
+          </td>
         </tr>
       {% empty %}<tr><td colspan="6"><div class="empty">No learners enrolled yet.</div></td></tr>{% endfor %}
       </tbody>

@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"quiz_id":{"$numberInt":"1"}},"name":"assessments_question_quiz_id_cb2ee9df"}],"uuid":"a61f21b7d7ed4886b72d6c180fb9d90a","collectionName":"assessments_question","type":"collection"}

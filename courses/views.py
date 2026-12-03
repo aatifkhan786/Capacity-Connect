@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import can_manage_course, trainer_required
@@ -18,9 +19,9 @@ from core.ai import generate_gemini_reply
 from core.services import level_for, points_for
 from knowledge.models import Comment, Post
 
-from .forms import CourseForm, LessonForm, ModuleForm, ReviewForm
-from .models import Category, Certificate, Competency, Course, Enrollment, Lesson, LessonProgress, Module, Review
-from .services import attach_course_stats, check_course_completion, passed_quiz_ids, progress_map
+from .forms import CourseForm, LessonForm, MentorNoteForm, ModuleForm, ReviewForm
+from .models import Category, Certificate, Competency, Course, Enrollment, Lesson, LessonProgress, MentorNote, Module, Review
+from .services import attach_course_stats, check_course_completion, course_progress, passed_quiz_ids, progress_map
 
 
 def _managed_course(request, slug):
@@ -90,6 +91,11 @@ def course_detail(request, slug):
     my_review = Review.objects.filter(course=course, user=request.user).first()
     certificate = Certificate.objects.filter(course=course, user=request.user).first()
     total_minutes = sum(lesson.duration_minutes for m in modules for lesson in m.lesson_list)
+    mentor_notes = list(
+        MentorNote.objects.filter(course=course, learner=request.user).select_related(
+            "trainer", "recommended_lesson", "recommended_quiz"
+        )
+    )
     return render(request, "courses/detail.html", {
         "course": course,
         "modules": modules,
@@ -101,6 +107,7 @@ def course_detail(request, slug):
         "is_manager": manager,
         "total_minutes": total_minutes,
         "competencies": course.competencies.all(),
+        "mentor_notes": mentor_notes,
     })
 
 
@@ -148,6 +155,11 @@ def learn(request, slug, lesson_id=None):
     passed = passed_quiz_ids(request.user, [q.pk for q in quizzes])
     for quiz in quizzes:
         quiz.passed = quiz.pk in passed
+    mentor_notes = list(
+        MentorNote.objects.filter(course=course, learner=request.user).select_related(
+            "trainer", "recommended_lesson", "recommended_quiz"
+        )[:3]
+    )
     return render(request, "courses/learn.html", {
         "course": course,
         "modules": modules,
@@ -160,6 +172,7 @@ def learn(request, slug, lesson_id=None):
         "total": len(lessons),
         "quizzes": quizzes,
         "enrollment": enrollment,
+        "mentor_notes": mentor_notes,
     })
 
 
@@ -616,10 +629,14 @@ def course_manage(request, slug):
     for quiz in quizzes:
         quiz.num_questions = quiz.questions.count()
         quiz.num_attempts = quiz.attempts.count()
+    total_lessons = sum(m.lessons.count() for m in modules)
+    enrolled_count = Enrollment.objects.filter(course=course).count()
     return render(request, "courses/manage.html", {
         "course": course,
         "modules": modules,
         "quizzes": quizzes,
+        "total_lessons": total_lessons,
+        "enrolled_count": enrolled_count,
         "module_form": ModuleForm(initial={"order": len(modules) + 1}),
     })
 
@@ -627,15 +644,220 @@ def course_manage(request, slug):
 @trainer_required
 def course_learners(request, slug):
     course = _managed_course(request, slug)
-    enrollments = list(Enrollment.objects.filter(course=course).select_related("user"))
+    enrollments = list(Enrollment.objects.filter(course=course).select_related("user", "last_lesson"))
+    lesson_ids = list(course.lessons().values_list("id", flat=True))
     quiz_ids = list(course.quizzes.values_list("id", flat=True))
-    best = {}
-    for uid, score in Attempt.objects.filter(quiz_id__in=quiz_ids).values_list("user_id", "score"):
+    best, attempts_count, passed_map = {}, defaultdict(int), defaultdict(bool)
+    for uid, score, passed in Attempt.objects.filter(quiz_id__in=quiz_ids).values_list("user_id", "score", "passed"):
         best[uid] = max(best.get(uid, 0), score)
+        attempts_count[uid] += 1
+        if passed:
+            passed_map[uid] = True
+    done_lessons = defaultdict(int)
+    for uid in LessonProgress.objects.filter(lesson_id__in=lesson_ids).values_list("user_id", flat=True):
+        done_lessons[uid] += 1
+    notes_count = defaultdict(int)
+    replies_count = defaultdict(int)
+    for uid, reply in MentorNote.objects.filter(course=course).values_list("learner_id", "learner_reply"):
+        notes_count[uid] += 1
+        if reply:
+            replies_count[uid] += 1
     for e in enrollments:
-        e.progress = progress_map(e.user, [course.pk])[course.pk]
+        e.progress = course_progress(e.user, course)
         e.best_score = best.get(e.user_id)
-    return render(request, "courses/learners.html", {"course": course, "enrollments": enrollments})
+        e.done_lessons = done_lessons[e.user_id]
+        e.total_lessons = len(lesson_ids)
+        e.attempts_count = attempts_count[e.user_id]
+        e.mentor_notes_count = notes_count[e.user_id]
+        e.replies_count = replies_count[e.user_id]
+        e.needs_attention = (not e.is_completed) and (
+            (e.best_score is not None and not passed_map[e.user_id]) or e.progress < 40
+        )
+    return render(request, "courses/learners.html", {
+        "course": course,
+        "enrollments": enrollments,
+        "attention_count": sum(1 for e in enrollments if e.needs_attention),
+    })
+
+
+def _learner_course_snapshot(course, learner):
+    """Build detailed lesson, quiz, missed-question, and mentor context for one learner."""
+    modules = list(course.modules.prefetch_related("lessons"))
+    lessons = [l for m in modules for l in m.lessons.all()]
+    progress_rows = {
+        lp.lesson_id: lp.completed_at
+        for lp in LessonProgress.objects.filter(user=learner, lesson_id__in=[l.pk for l in lessons])
+    }
+    for m in modules:
+        m.lesson_list = list(m.lessons.all())
+        for l in m.lesson_list:
+            l.done = l.pk in progress_rows
+            l.done_at = progress_rows.get(l.pk)
+
+    quizzes = list(course.quizzes.prefetch_related("questions__choices"))
+    attempts = list(
+        Attempt.objects.filter(user=learner, quiz_id__in=[q.pk for q in quizzes])
+        .select_related("quiz")
+    )
+    attempts_by_quiz = defaultdict(list)
+    for a in attempts:
+        attempts_by_quiz[a.quiz_id].append(a)
+
+    missed_questions = []
+    seen_q = set()
+    for qz in quizzes:
+        qz_attempts = attempts_by_quiz[qz.pk]
+        qz.learner_attempts = qz_attempts
+        qz.learner_best = max((a.score for a in qz_attempts), default=None)
+        qz.learner_passed = any(a.passed for a in qz_attempts)
+        qz.num_questions = qz.questions.count()
+        if qz_attempts:
+            latest = qz_attempts[0]
+            for question in qz.questions.all():
+                picked = (latest.answers or {}).get(str(question.pk))
+                right = next((c for c in question.choices.all() if c.is_correct), None)
+                if right and picked != str(right.pk) and question.pk not in seen_q:
+                    seen_q.add(question.pk)
+                    picked_choice = next((c for c in question.choices.all() if str(c.pk) == picked), None)
+                    missed_questions.append({
+                        "quiz": qz,
+                        "question": question,
+                        "picked_text": picked_choice.text if picked_choice else "Skipped",
+                        "right_text": right.text,
+                    })
+
+    return {
+        "modules": modules,
+        "lessons": lessons,
+        "done_lessons_count": len(progress_rows),
+        "total_lessons_count": len(lessons),
+        "progress": course_progress(learner, course),
+        "quizzes": quizzes,
+        "attempts": attempts,
+        "missed_questions": missed_questions[:8],
+    }
+
+
+@trainer_required
+def course_learner_detail(request, slug, user_id):
+    course = _managed_course(request, slug)
+    learner = get_object_or_404(User, pk=user_id)
+    enrollment = get_object_or_404(Enrollment.objects.select_related("last_lesson"), course=course, user=learner)
+
+    form = MentorNoteForm(request.POST or None, course=course)
+    if request.method == "POST" and form.is_valid():
+        note = form.save(commit=False)
+        note.course = course
+        note.learner = learner
+        note.trainer = request.user
+        note.save()
+        messages.success(request, f"Mentor guidance sent to {learner.display_name}.")
+        return redirect("courses:learner_detail", slug=course.slug, user_id=learner.pk)
+
+    snap = _learner_course_snapshot(course, learner)
+    mentor_notes = list(
+        MentorNote.objects.filter(course=course, learner=learner)
+        .select_related("trainer", "recommended_lesson", "recommended_quiz")
+    )
+    learner_pts = points_for([learner.pk])[learner.pk]
+    certificate = Certificate.objects.filter(course=course, user=learner).first()
+    return render(request, "courses/learner_detail.html", {
+        "course": course,
+        "learner": learner,
+        "enrollment": enrollment,
+        "certificate": certificate,
+        "learner_points": learner_pts,
+        "learner_level": level_for(learner_pts),
+        "mentor_form": form,
+        "mentor_notes": mentor_notes,
+        "ai_enabled": bool(settings.GEMINI_API_KEY),
+        **snap,
+    })
+
+
+@trainer_required
+@require_POST
+def course_learner_ai_mentor(request, slug, user_id):
+    """Draft personalized mentor feedback for a learner using their actual course progress & missed MCQs."""
+    course = _managed_course(request, slug)
+    learner = get_object_or_404(User, pk=user_id)
+    get_object_or_404(Enrollment, course=course, user=learner)
+    snap = _learner_course_snapshot(course, learner)
+
+    pending_lessons = [l.title for l in snap["lessons"] if not l.done][:5]
+    quiz_summary = [
+        f"{q.title}: {'Passed ' + str(round(q.learner_best)) + '%' if q.learner_passed else (f'Best {q.learner_best:.0f}% (Not passed)' if q.learner_best is not None else 'Not attempted')}"
+        for q in snap["quizzes"]
+    ]
+    missed_summary = [
+        f"Q: {m['question'].text[:120]} (Learner picked: {m['picked_text']} | Correct: {m['right_text']})"
+        for m in snap["missed_questions"][:4]
+    ]
+
+    prompt = (
+        f"Trainer Name: {request.user.display_name}\n"
+        f"Learner Name: {learner.display_name} ({learner.designation or learner.department or 'Learner'})\n"
+        f"Course: {course.title} ({course.get_level_display()})\n"
+        f"Overall Progress: {snap['progress']}% ({snap['done_lessons_count']}/{snap['total_lessons_count']} lessons completed)\n"
+        f"Pending Lessons: {', '.join(pending_lessons) or 'All lessons completed'}\n"
+        f"Assessments: {'; '.join(quiz_summary) or 'No quizzes'}\n"
+        + (f"Recent Missed Questions:\n- " + "\n- ".join(missed_summary) + "\n" if missed_summary else "")
+        + '\nWrite encouraging, specific, mentor-style feedback and a concrete next action.\n'
+        + 'Return ONLY valid JSON (no markdown fences) matching:\n'
+        + '{"title":"Short motivating subject line (max 80 chars)","message":"3-5 concise sentences addressing their actual progress, weak concepts if any, and exact next step."}'
+    )
+    reply, error = generate_gemini_reply(
+        prompt,
+        system_instruction="You are a supportive corporate trainer mentoring a learner based strictly on their progress data.",
+        temperature=0.35,
+        max_output_tokens=500,
+    )
+    if not reply:
+        return JsonResponse({"error": error}, status=502)
+    import re
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip(), flags=re.IGNORECASE).strip()
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if not m:
+            return JsonResponse({"title": f"Next steps for {course.title}", "message": cleaned[:800]})
+        try:
+            data = json.loads(m.group(0))
+        except json.JSONDecodeError:
+            return JsonResponse({"title": f"Next steps for {course.title}", "message": cleaned[:800]})
+    return JsonResponse({
+        "title": str(data.get("title") or f"Mentor feedback: {course.title}").strip()[:150],
+        "message": str(data.get("message") or "").strip(),
+    })
+
+
+@login_required
+@require_POST
+def mentor_note_reply(request, pk):
+    note = get_object_or_404(MentorNote.objects.select_related("course"), pk=pk)
+    if note.learner_id != request.user.pk and not can_manage_course(request.user, note.course):
+        raise PermissionDenied
+    reply_text = (request.POST.get("learner_reply") or "").strip()
+    if reply_text:
+        note.learner_reply = reply_text[:1500]
+        note.replied_at = timezone.now()
+        note.is_read = True
+        note.save(update_fields=["learner_reply", "replied_at", "is_read"])
+        messages.success(request, "Your reply has been sent to your trainer.")
+    return redirect(request.META.get("HTTP_REFERER") or "core:dashboard")
+
+
+@trainer_required
+@require_POST
+def mentor_note_delete(request, pk):
+    note = get_object_or_404(MentorNote.objects.select_related("course"), pk=pk)
+    if not can_manage_course(request.user, note.course):
+        raise PermissionDenied
+    slug, lid = note.course.slug, note.learner_id
+    note.delete()
+    messages.success(request, "Mentor note removed.")
+    return redirect("courses:learner_detail", slug=slug, user_id=lid)
 
 
 @trainer_required

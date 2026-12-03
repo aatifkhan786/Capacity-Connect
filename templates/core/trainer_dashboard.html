@@ -28,6 +28,25 @@
     </div>
   </section>
 
+  <div class="trainer-steps">
+    <a href="{% url 'courses:create' %}" class="step-pill active" style="text-decoration:none;color:inherit">
+      <span class="step-num">1</span>
+      <div><b>Create Course</b><div class="tiny muted">Title, level &amp; competencies</div></div>
+    </a>
+    <a href="{% url 'courses:studio' %}" class="step-pill active" style="text-decoration:none;color:inherit">
+      <span class="step-num">2</span>
+      <div><b>Modules &amp; Lessons</b><div class="tiny muted">Text, video &amp; file uploads</div></div>
+    </a>
+    <a href="{% url 'courses:studio' %}" class="step-pill active" style="text-decoration:none;color:inherit">
+      <span class="step-num">3</span>
+      <div><b>Quiz Builder (AI + Manual)</b><div class="tiny muted">Generate MCQs in 1 click</div></div>
+    </a>
+    <a href="{% url 'core:analytics' %}" class="step-pill active" style="text-decoration:none;color:inherit">
+      <span class="step-num">4</span>
+      <div><b>Mentor Learners</b><div class="tiny muted">Progress, weak areas &amp; exams</div></div>
+    </a>
+  </div>
+
   <div class="grid grid-4 dash-stats">
     <div class="card stat">
       <span class="stat-icon"><i data-lucide="book-open"></i></span>
@@ -107,7 +126,7 @@
               {% else %}
                 <a href="{% url 'assessments:create' c.slug %}" class="btn btn-outline btn-sm" title="Create Quiz"><i data-lucide="plus"></i>Quiz</a>
               {% endif %}
-              <a href="{% url 'courses:learners' c.slug %}" class="btn btn-outline btn-sm" title="Enrolled Learners & Progress"><i data-lucide="users"></i>Learners</a>
+              <a href="{% url 'courses:learners' c.slug %}" class="btn btn-outline btn-sm" title="Enrolled Learners & Mentor"><i data-lucide="users"></i>Learners &amp; Mentor</a>
               <a href="{% url 'courses:edit' c.slug %}" class="btn btn-ghost btn-sm" title="Edit Course"><i data-lucide="pencil"></i></a>
             </td>
           </tr>
@@ -125,6 +144,66 @@
         {% endfor %}
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card dash-card flush">
+      <div class="card-head">
+        <h2><i data-lucide="heart-handshake"></i>Learners Needing Mentor Help</h2>
+        <span class="badge badge-warning">{{ trainer.mentor_attention|length }} flagged</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Learner</th><th>Course</th><th>Progress</th><th></th></tr></thead>
+          <tbody>
+          {% for item in trainer.mentor_attention %}
+            <tr>
+              <td>
+                <div class="person">
+                  <span class="avatar sm" style="background:{{ item.user.avatar_color }}">{{ item.user.initials }}</span>
+                  <div>
+                    <b class="small">{{ item.user.display_name }}</b>
+                    <div class="muted tiny">{{ item.reason }}{% if item.best_score is not None %} · Best {{ item.best_score|floatformat:0 }}%{% endif %}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="small">{{ item.course.title|truncatechars:26 }}</td>
+              <td><span class="badge {% if item.progress < 25 %}badge-danger{% else %}badge-warning{% endif %}">{{ item.progress }}%</span></td>
+              <td class="text-right">
+                <a href="{% url 'courses:learner_detail' item.course.slug item.user.pk %}" class="btn btn-primary btn-sm">Mentor</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted center" style="padding:1.5rem">All enrolled learners are progressing well.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card dash-card">
+      <div class="card-head">
+        <h2><i data-lucide="messages-square"></i>Recent Mentor Guidance &amp; Replies</h2>
+        <a href="{% url 'courses:studio' %}" class="small">Open Studio &rarr;</a>
+      </div>
+      {% for mn in trainer.recent_mentor_notes %}
+        <div class="course-row">
+          <span class="avatar sm" style="background:{{ mn.learner.avatar_color }}">{{ mn.learner.initials }}</span>
+          <div class="grow">
+            <div class="flex" style="gap:.4rem;flex-wrap:wrap">
+              <b class="small">{{ mn.learner.display_name }}</b>
+              <span class="badge {% if mn.kind == 'exam' %}badge-warning{% else %}badge-primary{% endif %}">{{ mn.get_kind_display }}</span>
+              {% if mn.learner_reply %}<span class="badge badge-success">Replied</span>{% endif %}
+            </div>
+            <div class="muted tiny mt-1">{{ mn.title }} · {{ mn.course.title }}</div>
+            {% if mn.learner_reply %}<div class="tiny mt-1" style="color:var(--primary-text)">“{{ mn.learner_reply|truncatechars:70 }}”</div>{% endif %}
+          </div>
+          <a href="{% url 'courses:learner_detail' mn.course.slug mn.learner.pk %}" class="btn btn-soft btn-sm">Open</a>
+        </div>
+      {% empty %}
+        <p class="muted small mb-0">No mentor notes sent yet. Open any course's <b>Learners &amp; Mentor</b> page to check a learner's progress and guide them.</p>
+      {% endfor %}
     </div>
   </div>
 
@@ -155,8 +234,9 @@
               <td>
                 <span class="badge {% if a.passed %}badge-success{% else %}badge-danger{% endif %}">{{ a.score|floatformat:0 }}%</span>
               </td>
-              <td class="text-right">
-                <a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">Review</a>
+              <td class="text-right nowrap">
+                <a href="{% url 'assessments:result' a.pk %}" class="btn btn-ghost btn-sm">Answers</a>
+                <a href="{% url 'courses:learner_detail' a.quiz.course.slug a.user.pk %}" class="btn btn-soft btn-sm">Mentor</a>
               </td>
             </tr>
           {% empty %}
